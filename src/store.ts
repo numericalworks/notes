@@ -55,6 +55,24 @@ const CHART_DEMO = [
   "```",
 ].join("\n");
 
+const CALC_DEMO = [
+  "### Calculator",
+  "",
+  "Fenced `calc` blocks evaluate each line and show the result beside it. Variables persist down the block, and `ans` holds the previous result:",
+  "",
+  "```calc",
+  "5 + 7",
+  "",
+  "a = 3",
+  "b = 5",
+  "",
+  "c = b ^ a",
+  "ans / 5",
+  "```",
+  "",
+  "Functions (`sqrt`, `log`, `sin`, …), `PI`/`E`, comments (`# …`) and directives such as `:hex` or `:format frac` are supported too.",
+].join("\n");
+
 const SEED_BODY = [
   "# Welcome to Notes",
   "",
@@ -108,6 +126,8 @@ const SEED_BODY = [
   "",
   CHART_DEMO,
   "",
+  CALC_DEMO,
+  "",
   "### Shortcuts",
   "",
   "| Shortcut | Action |",
@@ -132,18 +152,44 @@ const WELCOME_SIGNATURE = "That's it. Delete this note whenever you like.";
  * came from an earlier version get it inserted once — only for the recognisably untouched
  * demo note, and only additively.
  */
+function insertBefore(body: string, marker: string, block: string): string | null {
+  const index = body.lastIndexOf(marker);
+  if (index <= 0) return null;
+
+  const before = body.slice(0, index).replace(/\s+$/, "");
+  const after = body.slice(index);
+  return `${before}\n\n${block}\n\n${after}`;
+}
+
 function upgradeWelcomeNote(note: Note): boolean {
   if (!note.body.startsWith("# Welcome to Notes")) return false;
   if (!note.body.includes(WELCOME_SIGNATURE)) return false;
-  if (note.body.includes("### Charts")) return false;
 
-  const anchorText = note.body.includes("### Shortcuts") ? "### Shortcuts" : "---";
-  const index = note.body.lastIndexOf(anchorText);
-  if (index <= 0) return false;
+  let body = note.body;
+  let upgraded = false;
 
-  const before = note.body.slice(0, index).replace(/\s+$/, "");
-  const after = note.body.slice(index);
-  note.body = `${before}\n\n${CHART_DEMO}\n\n${after}`;
+  if (!body.includes("### Charts")) {
+    const anchor = body.includes("### Calculator")
+      ? "### Calculator"
+      : body.includes("### Shortcuts")
+        ? "### Shortcuts"
+        : "---";
+    const next = insertBefore(body, anchor, CHART_DEMO);
+    if (next === null) return false;
+    body = next;
+    upgraded = true;
+  }
+
+  if (!body.includes("### Calculator")) {
+    const anchor = body.includes("### Shortcuts") ? "### Shortcuts" : "---";
+    const next = insertBefore(body, anchor, CALC_DEMO);
+    if (next === null) return false;
+    body = next;
+    upgraded = true;
+  }
+
+  if (!upgraded) return false;
+  note.body = body;
   note.updatedAt = Date.now();
   return true;
 }

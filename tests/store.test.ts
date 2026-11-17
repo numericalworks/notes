@@ -193,15 +193,33 @@ describe("welcome note upgrades", () => {
     return freshStore();
   }
 
-  test("adds the charts example to an older demo note", () => {
+  test("adds the missing demo sections to an older demo note", () => {
     const store = loadStore(oldBody);
     const body = store.notes[0]!.body;
 
     expect(body).toContain("### Charts");
     expect(body).toContain("```chart");
     expect(body).toContain('"type": "bar"');
-    expect(body.indexOf("### Charts")).toBeLessThan(body.indexOf("### Shortcuts"));
+    expect(body).toContain("### Calculator");
+    expect(body).toContain("```calc");
+    expect(body).toContain("c = b ^ a");
+    expect(body.indexOf("### Charts")).toBeLessThan(body.indexOf("### Calculator"));
+    expect(body.indexOf("### Calculator")).toBeLessThan(body.indexOf("### Shortcuts"));
     expect(body.endsWith(signature)).toBe(true);
+  });
+
+  test("adds the calculator example to a note that already has charts", () => {
+    const withCharts = oldBody.replace(
+      "### Shortcuts",
+      "### Charts\n\nAn older chart demo.\n\n### Shortcuts",
+    );
+    const store = loadStore(withCharts);
+    const body = store.notes[0]!.body;
+
+    expect(body.match(/### Charts/g)?.length).toBe(1);
+    expect(body).toContain("### Calculator");
+    expect(body.indexOf("### Charts")).toBeLessThan(body.indexOf("### Calculator"));
+    expect(body.indexOf("### Calculator")).toBeLessThan(body.indexOf("### Shortcuts"));
   });
 
   test("does not touch notes the user rewrote", () => {
@@ -215,6 +233,7 @@ describe("welcome note upgrades", () => {
     const twice = loadStore(once).notes[0]!.body;
     expect(twice).toBe(once);
     expect(twice.match(/### Charts/g)?.length).toBe(1);
+    expect(twice.match(/### Calculator/g)?.length).toBe(1);
   });
 });
 
