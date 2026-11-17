@@ -1140,6 +1140,104 @@ body[data-focus-preview="true"] .focus-hint {
   color: var(--tok-attr);
 }
 
+/* ------------------------------------------------------------------ *
+ * Calculator blocks
+ * ------------------------------------------------------------------ */
+
+.md-calc {
+  margin: 0 0 1.2em;
+  padding: 7px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--code-bg);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.62;
+}
+
+.md-calc-line {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 2px 14px;
+}
+
+.md-calc-line:hover {
+  background: var(--hover);
+}
+
+.md-calc-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.md-calc-source {
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+.md-calc-comment {
+  margin-left: 8px;
+  color: var(--text-3);
+  font-style: italic;
+  white-space: pre-wrap;
+}
+
+.md-calc-output {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.md-calc-line.has-error .md-calc-output {
+  flex: 0 1 auto;
+  max-width: 50%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.md-calc-eq {
+  color: var(--text-3);
+}
+
+.md-calc-value {
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.md-calc-error {
+  color: #ff3b30;
+  font-size: 11.5px;
+}
+
+.md-calc-line.is-note {
+  display: block;
+  color: var(--text-3);
+}
+
+.md-calc-line.is-note .md-calc-source {
+  color: var(--text-3);
+}
+
+.md-calc-line.is-note .md-calc-error {
+  display: block;
+  padding-bottom: 2px;
+}
+
+.md-calc-gap {
+  height: 0.7em;
+}
+
 .md-table-wrap {
   margin: 0 0 1.2em;
   overflow-x: auto;

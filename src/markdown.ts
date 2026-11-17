@@ -2,25 +2,18 @@
  * A small, dependency-free Markdown renderer tuned for a notes app.
  *
  * Supported: ATX + setext headings, bold/italic/strikethrough, inline code,
- * fenced code blocks with lightweight syntax highlighting, links, images,
- * autolinks, nested (ordered/unordered/task) lists, blockquotes, tables,
- * horizontal rules and hard line breaks.
+ * fenced code blocks with lightweight syntax highlighting, calculator blocks,
+ * links, images, autolinks, nested (ordered/unordered/task) lists, blockquotes,
+ * tables, horizontal rules and hard line breaks.
  *
  * All HTML is escaped, so raw HTML in a note is displayed literally instead of
  * being injected into the page.
  */
 
-const HTML_ESCAPES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
+import { escapeHtml } from "./html";
+import { renderCalcBlock } from "./calc";
 
-export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch] ?? ch);
-}
+export { escapeHtml } from "./html";
 
 /** Pluggable math renderer (installed by the app; kept out of the parser so it stays DOM-free). */
 export interface MathRenderer {
@@ -674,6 +667,8 @@ function renderBlocks(lines: string[]): string {
           `<div class="md-chart" data-chart="${escapeHtml(code)}">` +
             '<div class="md-chart-placeholder">Chart</div></div>',
         );
+      } else if (lang === "calc" || lang === "calculator") {
+        out.push(renderCalcBlock(code));
       } else if (lang === "asciimath" || lang === "am") {
         out.push(renderMathBlock(code));
       } else {

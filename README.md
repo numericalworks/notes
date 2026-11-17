@@ -37,6 +37,8 @@ bun run typecheck  # tsc --noEmit
   typing elsewhere does not re-render them.
 - **Charts** — fenced `chart` blocks containing a JSON Chart.js config, drawn on canvas
   with the app's theme colours and scaling to the pane.
+- **Calculator** — fenced `calc` blocks evaluate arithmetic, variables, functions and
+  `ans` line by line, showing each result beside the expression.
 - **Preview on your terms** — hide the preview pane when you only want to write
   (`⌘\`, remembered across reloads), or expand it into a distraction-free full-screen
   reader (`⌘⇧P`, `Esc` to exit).
@@ -135,6 +137,26 @@ Write a fenced block tagged `chart` containing a normal Chart.js config as JSON:
 
 ![Chart.js blocks](docs/screenshot-charts.png)
 
+**Calculator**:
+
+Write a fenced block tagged `calc`. Each line is evaluated in order and its result appears
+beside it; errors stay inline and do not stop later lines.
+
+```calc
+# variables, comments and ans
+a = 3
+b = 5
+c = b ^ a
+ans / 5
+```
+
+Supported syntax: `+ - * / ^`, parentheses, postfix `!`, `mod`, the functions `sqrt`,
+`log`, `ln`, `exp`, `abs`, `sin`, `cos`, `tan`, `asin`, `acos` and `atan`, the constants
+`PI` and `E`, binary/octal/hex literals (`0b`, `0o`, `0x`), comments starting with `#`,
+and `ans` for the previous result. Directives include `:bin`, `:oct`, `:hex`, `:dec`,
+`:base N`, and `:format norm|fix|sci|frac|imp [parameter]`. Results use up to 16
+significant digits so ordinary decimal arithmetic does not show floating-point noise.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |
@@ -157,8 +179,8 @@ Write a fenced block tagged `chart` containing a normal Chart.js config as JSON:
 Headings (ATX and setext), bold/italic/strikethrough, inline code, fenced code blocks
 with lightweight highlighting for JS/TS, JSON, CSS, HTML, Python, shell, SQL, Go, Rust,
 Java and more, links, images, autolinks, bare URLs, blockquotes, nested ordered and
-bullet lists, task lists, tables with alignment, horizontal rules, AsciiMath, Mermaid
-and Chart.js.
+bullet lists, task lists, tables with alignment, horizontal rules, AsciiMath, Mermaid,
+Chart.js and calculator blocks.
 
 Deliberate choices:
 
@@ -209,6 +231,8 @@ src/
   main.ts      editor, list, folders, preview modes, search, trash, shortcuts
   layout.ts    resizable pane widths, clamping and persistence
   markdown.ts  dependency-free Markdown renderer with highlighting
+  calc.ts      calculator parser, evaluator and block renderer
+  html.ts      shared HTML escaping
   math.ts      AsciiMath → MathML (via the asciimath package)
   assets.ts    inflates and starts the gzip+base64 vendor bundles
   diagrams.ts  Mermaid wrapper: theme setup and async rendering
@@ -216,6 +240,7 @@ src/
   store.ts     notes + folders, ordering, migration, debounced persistence
   theme.ts     theme mode resolution and system sync
 tests/
+  calc.test.ts
   markdown.test.ts
   store.test.ts
 ```

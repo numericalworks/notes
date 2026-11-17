@@ -180,6 +180,15 @@ describe("charts", () => {
   });
 });
 
+describe("calculator", () => {
+  test("calc fences render lines with their results", () => {
+    const html = renderMarkdown("```calc\n5 + 7\n```");
+    expect(html).toContain('<div class="md-calc"');
+    expect(html).toContain('<code class="md-calc-value">12</code>');
+    expect(html).not.toContain("md-code");
+  });
+});
+
 describe("robustness", () => {
   test("empty and whitespace-only input", () => {
     expect(renderMarkdown("")).toBe("");
