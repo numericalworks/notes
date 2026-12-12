@@ -606,6 +606,7 @@ body[data-focus-preview="true"] .focus-hint {
   width: min(440px, calc(100vw - 32px));
   max-height: min(80vh, 620px);
   padding: 0;
+  overflow-y: auto;
   border: 1px solid var(--border-strong);
   border-radius: 14px;
   background: var(--bg-elevated);
@@ -661,6 +662,35 @@ body[data-focus-preview="true"] .focus-hint {
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--text-3);
+}
+
+.settings-section + .settings-section {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.settings-actions .btn {
+  padding: 5px 12px;
+}
+
+.settings-status {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.settings-status.is-error {
+  color: #ff3b30;
 }
 
 .settings-foot {

@@ -41,6 +41,10 @@ const settingsDialog = must<HTMLDialogElement>("#settings-dialog");
 const openSettingsButton = must<HTMLButtonElement>("#open-settings");
 const closeSettingsButton = must<HTMLButtonElement>("#close-settings");
 const settingsDoneButton = must<HTMLButtonElement>("#settings-done");
+const downloadBackupButton = must<HTMLButtonElement>("#download-backup");
+const restoreBackupButton = must<HTMLButtonElement>("#restore-backup");
+const restoreFileInput = must<HTMLInputElement>("#restore-file");
+const backupStatus = must<HTMLElement>("#backup-status");
 
 const toolbarButtons = Array.from(mdToolbar.querySelectorAll<HTMLButtonElement>("button"));
 const themeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-theme-mode]"));
@@ -1077,6 +1081,7 @@ function openSettings(): void {
   if (settingsDialog.open) return;
   hideMovePopover();
   closeDrawers();
+  setBackupStatus("");
   settingsDialog.showModal();
 
   const active = themeButtons.find((button) => button.dataset.themeMode === currentThemeMode());
@@ -1087,11 +1092,56 @@ function closeSettings(): void {
   if (settingsDialog.open) settingsDialog.close();
 }
 
+function setBackupStatus(message: string, isError = false): void {
+  backupStatus.textContent = message;
+  backupStatus.classList.toggle("is-error", isError);
+}
+
+function downloadBackup(): void {
+  const blob = new Blob([store.exportBackup()], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `notes-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setBackupStatus("Backup downloaded.");
+}
+
 openSettingsButton.addEventListener("click", openSettings);
 closeSettingsButton.addEventListener("click", closeSettings);
 settingsDoneButton.addEventListener("click", closeSettings);
 settingsDialog.addEventListener("click", (event) => {
   if (event.target === settingsDialog) closeSettings();
+});
+
+downloadBackupButton.addEventListener("click", downloadBackup);
+restoreBackupButton.addEventListener("click", () => restoreFileInput.click());
+restoreFileInput.addEventListener("change", async () => {
+  const file = restoreFileInput.files?.[0] ?? null;
+  restoreFileInput.value = "";
+  if (!file) return;
+
+  if (!window.confirm(`Restore “${file.name}”? This replaces all notes and folders in this browser.`)) {
+    return;
+  }
+
+  setBackupStatus("Reading backup…");
+  try {
+    const summary = store.importBackup(await file.text());
+    query = "";
+    searchInput.value = "";
+    renderAll();
+    setBackupStatus(
+      `Restored ${summary.notes} note${summary.notes === 1 ? "" : "s"} in ${summary.folders} folder${
+        summary.folders === 1 ? "" : "s"
+      }.`,
+    );
+  } catch (error) {
+    setBackupStatus(error instanceof Error ? error.message : String(error), true);
+  }
 });
 
 function syncViewButtons(): void {

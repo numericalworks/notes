@@ -27,6 +27,11 @@ interface Snapshot {
   view: string;
 }
 
+export interface BackupSummary {
+  notes: number;
+  folders: number;
+}
+
 const STORAGE_KEY = "notes.v1";
 const SAVE_DELAY = 250;
 const MAX_FOLDER_NAME = 40;
@@ -270,39 +275,65 @@ export class NotesStore {
     }
 
     try {
-      const data = JSON.parse(raw) as Record<string, unknown>;
-      const folders = Array.isArray(data.folders) ? data.folders.filter(isFolder).map(normaliseFolder) : [];
-      const rawNotes = Array.isArray(data.notes) ? data.notes.filter(isNote) : [];
-
-      // v1 snapshots (and stores whose folders were all deleted) get a default folder.
-      if (folders.length === 0) {
-        folders.push({ id: uid(), name: "Notes", createdAt: Date.now() });
+      const parsed = JSON.parse(raw) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        this.seed();
+        return;
       }
 
-      const fallbackFolderId = folders[0]!.id;
-      const notes = rawNotes.map((note) => normaliseNote(note, fallbackFolderId));
-      for (const note of notes) {
-        if (!folders.some((folder) => folder.id === note.folderId)) note.folderId = fallbackFolderId;
-      }
-
-      this.folders = folders;
-      this.notes = notes;
-
-      let upgraded = false;
-      for (const note of this.notes) upgraded = upgradeWelcomeNote(note) || upgraded;
-
-      const legacyView = data.folder === TRASH_VIEW ? TRASH_VIEW : ALL_VIEW;
-      const storedView = typeof data.view === "string" ? data.view : legacyView;
-      this.view = this.isValidView(storedView) ? storedView : ALL_VIEW;
-
-      const selected = typeof data.selectedId === "string" ? data.selectedId : null;
-      this.selectedId =
-        selected && this.notes.some((note) => note.id === selected && this.inView(note)) ? selected : null;
-      this.ensureSelection();
-      if (upgraded) this.save();
+      if (this.applySnapshot(parsed as Record<string, unknown>)) this.save();
     } catch {
       this.seed();
     }
+  }
+
+  /**
+   * Replaces the in-memory store from a parsed snapshot, repairing missing folders,
+   * unknown folder references and invalid views. Shared by startup and backup restore.
+   */
+  private applySnapshot(data: Record<string, unknown>): boolean {
+    const folders: NoteFolder[] = [];
+    const folderIds = new Set<string>();
+    if (Array.isArray(data.folders)) {
+      for (const value of data.folders) {
+        if (!isFolder(value) || folderIds.has(value.id)) continue;
+        folderIds.add(value.id);
+        folders.push(normaliseFolder(value));
+      }
+    }
+
+    // v1 snapshots (and stores whose folders were all deleted) get a default folder.
+    if (folders.length === 0) folders.push({ id: uid(), name: "Notes", createdAt: Date.now() });
+    const fallbackFolderId = folders[0]!.id;
+
+    const notes: Note[] = [];
+    const noteIds = new Set<string>();
+    if (Array.isArray(data.notes)) {
+      for (const value of data.notes) {
+        if (!isNote(value) || noteIds.has(value.id)) continue;
+        noteIds.add(value.id);
+
+        const note = normaliseNote(value, fallbackFolderId);
+        if (!folderIds.has(note.folderId)) note.folderId = fallbackFolderId;
+        notes.push(note);
+      }
+    }
+
+    this.folders = folders;
+    this.notes = notes;
+
+    let upgraded = false;
+    for (const note of this.notes) upgraded = upgradeWelcomeNote(note) || upgraded;
+
+    const legacyView = data.folder === TRASH_VIEW ? TRASH_VIEW : ALL_VIEW;
+    const storedView = typeof data.view === "string" ? data.view : legacyView;
+    this.view = this.isValidView(storedView) ? storedView : ALL_VIEW;
+
+    const selected = typeof data.selectedId === "string" ? data.selectedId : null;
+    this.selectedId =
+      selected && this.notes.some((note) => note.id === selected && this.inView(note)) ? selected : null;
+    this.ensureSelection();
+    return upgraded;
   }
 
   private seed(): void {
@@ -554,6 +585,60 @@ export class NotesStore {
       view: this.view,
     };
     return JSON.stringify(data);
+  }
+
+  /** A portable, human-readable copy of every note and folder. */
+  exportBackup(): string {
+    return JSON.stringify(
+      {
+        app: "notes",
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        notes: this.notes,
+        folders: this.folders,
+        selectedId: this.selectedId,
+        view: this.view,
+      },
+      null,
+      2,
+    );
+  }
+
+  /** Replaces the current notes and folders with a previously exported backup. */
+  importBackup(raw: string): BackupSummary {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error("This file is not valid JSON.");
+    }
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("This file does not look like a Notes backup.");
+    }
+
+    const data = parsed as Record<string, unknown>;
+    if (data.app !== undefined && data.app !== "notes") {
+      throw new Error("This file does not look like a Notes backup.");
+    }
+    if (data.version !== undefined && data.version !== 1 && data.version !== 2) {
+      throw new Error("This backup was made by an unsupported version of Notes.");
+    }
+    if (!Array.isArray(data.notes)) {
+      throw new Error("This backup does not contain a notes list.");
+    }
+    if (data.notes.length > 0 && !data.notes.some(isNote)) {
+      throw new Error("This backup does not contain any valid notes.");
+    }
+
+    if (this.saveTimer !== null) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+
+    this.applySnapshot(data);
+    this.flush();
+    return { notes: this.notes.length, folders: this.folders.length };
   }
 
   save(): void {

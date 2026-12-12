@@ -53,6 +53,8 @@ bun run typecheck  # tsc --noEmit
   first paint, so there is no flash of the wrong colours.
 - **Local-first storage** — notes are persisted to `localStorage` with a debounced
   write, plus a flush on tab close/hide.
+- **Backup & restore** — download all notes and folders as a JSON file from Settings,
+  and restore a previous backup when you need to move or recover your notes.
 - **Recently Deleted** — soft delete, restore, delete forever, empty trash.
 - **Search** across all note text, plus a formatting toolbar, list auto-continuation,
   word count, and Markdown file export. Searching looks across every folder, while
@@ -157,6 +159,17 @@ Supported syntax: `+ - * / ^`, parentheses, postfix `!`, `mod`, the functions `s
 and `ans` for the previous result. Directives include `:bin`, `:oct`, `:hex`, `:dec`,
 `:base N`, and `:format norm|fix|sci|frac|imp [parameter]`. Results use up to 16
 significant digits so ordinary decimal arithmetic does not show floating-point noise.
+
+## Backup and restore
+
+Open **Settings** at the bottom of the sidebar and use the **Backup** section:
+
+- **Download backup** saves every note, folder, trashed note and the current selection as
+  `notes-backup-YYYY-MM-DD.json`.
+- **Restore backup…** loads a previous backup and replaces the notes and folders currently
+  stored in this browser.
+
+Backups are plain JSON and stay on your machine unless you move the file yourself.
 
 ## Keyboard shortcuts
 

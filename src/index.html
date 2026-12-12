@@ -290,6 +290,16 @@
           </div>
           <p class="settings-hint" id="settings-theme-hint">System follows your device's appearance.</p>
         </section>
+        <section class="settings-section" aria-labelledby="settings-backup">
+          <h3 id="settings-backup">Backup</h3>
+          <p class="settings-hint">Download every note and folder as a JSON file, or restore from a previous backup. Restoring replaces the notes currently in this browser.</p>
+          <div class="settings-actions">
+            <button type="button" class="btn" id="download-backup">Download backup</button>
+            <button type="button" class="btn" id="restore-backup">Restore backup…</button>
+            <input type="file" id="restore-file" accept=".json,application/json" hidden />
+          </div>
+          <p class="settings-status" id="backup-status" role="status" aria-live="polite"></p>
+        </section>
       </div>
       <footer class="settings-foot">
         <button type="button" class="btn" id="settings-done">Done</button>

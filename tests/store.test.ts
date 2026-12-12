@@ -248,6 +248,88 @@ describe("welcome note upgrades", () => {
   });
 });
 
+describe("backup and restore", () => {
+  test("exports all notes and folders", () => {
+    const store = freshStore();
+    const archive = store.createFolder("Archive");
+    const note = store.create();
+    store.updateBody(note.id, "# Archived thought");
+    store.moveNote(note.id, archive.id);
+
+    const backup = JSON.parse(store.exportBackup()) as {
+      app: string;
+      version: number;
+      exportedAt: string;
+      folders: { name: string }[];
+      notes: { body: string }[];
+    };
+
+    expect(backup.app).toBe("notes");
+    expect(backup.version).toBe(2);
+    expect(backup.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(backup.folders.some((folder) => folder.name === "Archive")).toBe(true);
+    expect(backup.notes.some((item) => item.body === "# Archived thought")).toBe(true);
+  });
+
+  test("restores notes, folders and selection from a backup", () => {
+    const store = freshStore();
+    const backup = JSON.stringify({
+      app: "notes",
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      folders: [{ id: "f1", name: "Restored", createdAt: 1 }],
+      notes: [
+        { id: "n1", folderId: "f1", body: "# One", createdAt: 1, updatedAt: 2, deletedAt: null },
+        { id: "n2", folderId: "missing", body: "# Two", createdAt: 3, updatedAt: 4, deletedAt: null },
+      ],
+      selectedId: "n1",
+      view: "f1",
+    });
+
+    const summary = store.importBackup(backup);
+
+    expect(summary).toEqual({ notes: 2, folders: 1 });
+    expect(store.folders.map((folder) => folder.name)).toEqual(["Restored"]);
+    expect(store.notes.map((note) => note.body)).toEqual(["# One", "# Two"]);
+    expect(store.notes.every((note) => note.folderId === "f1")).toBe(true);
+    expect(store.selectedId).toBe("n1");
+    expect(store.view).toBe("f1");
+
+    const stored = JSON.parse(storage.getItem("notes.v1") ?? "{}") as { notes?: unknown[] };
+    expect(stored.notes).toHaveLength(2);
+  });
+
+  test("rejects malformed backups without changing the current notes", () => {
+    const store = freshStore();
+    const before = JSON.stringify(store.notes);
+
+    expect(() => store.importBackup("not json")).toThrow("not valid JSON");
+    expect(() => store.importBackup(JSON.stringify({ hello: "world" }))).toThrow("notes list");
+    expect(() => store.importBackup(JSON.stringify({ version: 99, notes: [] }))).toThrow(
+      "unsupported version",
+    );
+    expect(() => store.importBackup(JSON.stringify({ notes: [{}] }))).toThrow("valid notes");
+    expect(JSON.stringify(store.notes)).toBe(before);
+  });
+
+  test("restores legacy backups that do not contain folders", () => {
+    const store = freshStore();
+    const summary = store.importBackup(
+      JSON.stringify({
+        notes: [{ id: "old", body: "# Legacy note", createdAt: 1, updatedAt: 2, deletedAt: null }],
+        selectedId: "old",
+        folder: "notes",
+      }),
+    );
+
+    expect(summary).toEqual({ notes: 1, folders: 1 });
+    expect(store.folders[0]!.name).toBe("Notes");
+    expect(store.notes[0]!.folderId).toBe(store.folders[0]!.id);
+    expect(store.selectedId).toBe("old");
+    expect(store.view).toBe(ALL_VIEW);
+  });
+});
+
 describe("persistence", () => {
   test("folders, notes and the current view survive a reload", () => {
     const store = freshStore();
