@@ -48,8 +48,9 @@ bun run typecheck  # tsc --noEmit
   each width; the layout is remembered per browser and double-clicking a divider resets it.
 - **Live preview** rendered on every keystroke, with proportional scroll sync from the
   editor to the preview.
-- **Themes** — Auto (follows the OS via `prefers-color-scheme`), Light, Dark. The theme
-  is applied before first paint, so there is no flash of the wrong colours.
+- **Themes** — System (follows the OS via `prefers-color-scheme`), Light, Dark. Open
+  **Settings** from the bottom of the sidebar to choose one. The theme is applied before
+  first paint, so there is no flash of the wrong colours.
 - **Local-first storage** — notes are persisted to `localStorage` with a debounced
   write, plus a flush on tab close/hide.
 - **Recently Deleted** — soft delete, restore, delete forever, empty trash.

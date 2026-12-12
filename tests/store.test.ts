@@ -228,6 +228,17 @@ describe("welcome note upgrades", () => {
     expect(store.notes[0]!.body).toBe(custom);
   });
 
+  test("updates the old theme hint to point at Settings", () => {
+    const withOldHint = oldBody.replace(
+      "### Shortcuts",
+      "- Switch themes with **Auto / Light / Dark** in the sidebar\n\n### Shortcuts",
+    );
+    const body = loadStore(withOldHint).notes[0]!.body;
+
+    expect(body).toContain("- Open **Settings** at the bottom of the sidebar to switch themes");
+    expect(body).not.toContain("Auto / Light / Dark");
+  });
+
   test("is idempotent", () => {
     const once = loadStore(oldBody).notes[0]!.body;
     const twice = loadStore(once).notes[0]!.body;

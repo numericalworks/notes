@@ -81,7 +81,7 @@ const SEED_BODY = [
   "## Try it out",
   "",
   "- Type in the middle pane and the preview keeps up in real time",
-  "- Switch themes with **Auto / Light / Dark** in the sidebar",
+  "- Open **Settings** at the bottom of the sidebar to switch themes",
   "- Press `Alt+N` for a new note, `⌘K` to search",
   "- Create folders with **+** next to *Folders*, then move notes with the folder button above the editor",
   "",
@@ -146,6 +146,8 @@ const SEED_BODY = [
 ].join("\n");
 
 const WELCOME_SIGNATURE = "That's it. Delete this note whenever you like.";
+const OLD_THEME_HINT = "- Switch themes with **Auto / Light / Dark** in the sidebar";
+const NEW_THEME_HINT = "- Open **Settings** at the bottom of the sidebar to switch themes";
 
 /**
  * The welcome note doubles as a feature tour. When a demo section is added, notes that
@@ -168,6 +170,11 @@ function upgradeWelcomeNote(note: Note): boolean {
   let body = note.body;
   let upgraded = false;
 
+  if (body.includes(OLD_THEME_HINT)) {
+    body = body.replace(OLD_THEME_HINT, NEW_THEME_HINT);
+    upgraded = true;
+  }
+
   if (!body.includes("### Charts")) {
     const anchor = body.includes("### Calculator")
       ? "### Calculator"
@@ -175,17 +182,19 @@ function upgradeWelcomeNote(note: Note): boolean {
         ? "### Shortcuts"
         : "---";
     const next = insertBefore(body, anchor, CHART_DEMO);
-    if (next === null) return false;
-    body = next;
-    upgraded = true;
+    if (next !== null) {
+      body = next;
+      upgraded = true;
+    }
   }
 
   if (!body.includes("### Calculator")) {
     const anchor = body.includes("### Shortcuts") ? "### Shortcuts" : "---";
     const next = insertBefore(body, anchor, CALC_DEMO);
-    if (next === null) return false;
-    body = next;
-    upgraded = true;
+    if (next !== null) {
+      body = next;
+      upgraded = true;
+    }
   }
 
   if (!upgraded) return false;

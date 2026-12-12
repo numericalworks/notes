@@ -452,6 +452,35 @@ body[data-preview="hidden"] .editor-pane {
   gap: 8px;
 }
 
+.settings-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.settings-btn .icon {
+  color: var(--text-3);
+}
+
+.settings-btn:hover .icon {
+  color: var(--text);
+}
+
 /* ------------------------------------------------------------------ *
  * Controls
  * ------------------------------------------------------------------ */
@@ -567,6 +596,82 @@ body[data-focus-preview="true"] .focus-hint {
 
 .btn.danger:hover {
   background: rgba(255, 59, 48, 0.12);
+}
+
+/* ------------------------------------------------------------------ *
+ * Settings dialog
+ * ------------------------------------------------------------------ */
+
+.settings-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(80vh, 620px);
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+}
+
+.settings-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.32);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 12px 9px 18px;
+}
+
+.settings-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.settings-body {
+  padding: 2px 18px 18px;
+}
+
+.settings-section h3 {
+  margin: 0 0 10px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.settings-seg {
+  width: 100%;
+}
+
+.settings-seg button {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.settings-hint {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.settings-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-foot .btn {
+  padding: 5px 14px;
 }
 
 /* ------------------------------------------------------------------ *

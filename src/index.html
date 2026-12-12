@@ -76,12 +76,22 @@
           <nav class="folders" id="folders" aria-label="Folders"></nav>
 
           <div class="sidebar-foot">
-            <div class="section-label">Appearance</div>
-            <div class="seg theme-seg" id="theme-switch" role="group" aria-label="Theme">
-              <button type="button" data-theme-mode="system">Auto</button>
-              <button type="button" data-theme-mode="light">Light</button>
-              <button type="button" data-theme-mode="dark">Dark</button>
-            </div>
+            <button
+              type="button"
+              class="settings-btn"
+              id="open-settings"
+              title="Settings"
+              aria-label="Settings"
+              aria-haspopup="dialog"
+              aria-controls="settings-dialog"
+            >
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M3.5 6.5h13M3.5 13.5h13" />
+                <circle cx="7.5" cy="6.5" r="1.7" />
+                <circle cx="12.5" cy="13.5" r="1.7" />
+              </svg>
+              <span>Settings</span>
+            </button>
           </div>
           <div
             class="resizer"
@@ -260,6 +270,32 @@
         </section>
       </div>
     </div>
+
+    <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title">
+      <header class="settings-head">
+        <h2 id="settings-title">Settings</h2>
+        <button type="button" class="icon-btn" id="close-settings" aria-label="Close settings" title="Close">
+          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      </header>
+      <div class="settings-body">
+        <section class="settings-section" aria-labelledby="settings-appearance">
+          <h3 id="settings-appearance">Appearance</h3>
+          <div class="seg theme-seg settings-seg" id="theme-switch" role="group" aria-label="Theme" aria-describedby="settings-theme-hint">
+            <button type="button" data-theme-mode="system">System</button>
+            <button type="button" data-theme-mode="light">Light</button>
+            <button type="button" data-theme-mode="dark">Dark</button>
+          </div>
+          <p class="settings-hint" id="settings-theme-hint">System follows your device's appearance.</p>
+        </section>
+      </div>
+      <footer class="settings-foot">
+        <button type="button" class="btn" id="settings-done">Done</button>
+      </footer>
+    </dialog>
+
     <script>/*__JS__*/</script>
     <script type="application/gzip;base64" id="mermaid-bundle">/*__MERMAID__*/</script>
     <script type="application/gzip;base64" id="chartjs-bundle">/*__CHARTJS__*/</script>

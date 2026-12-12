@@ -37,6 +37,10 @@ const moveFolders = must<HTMLElement>("#move-folders");
 const togglePreviewButton = must<HTMLButtonElement>("#toggle-preview");
 const focusPreviewButton = must<HTMLButtonElement>("#focus-preview");
 const toggleLeftButton = must<HTMLButtonElement>("#toggle-left");
+const settingsDialog = must<HTMLDialogElement>("#settings-dialog");
+const openSettingsButton = must<HTMLButtonElement>("#open-settings");
+const closeSettingsButton = must<HTMLButtonElement>("#close-settings");
+const settingsDoneButton = must<HTMLButtonElement>("#settings-done");
 
 const toolbarButtons = Array.from(mdToolbar.querySelectorAll<HTMLButtonElement>("button"));
 const themeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-theme-mode]"));
@@ -1069,6 +1073,27 @@ function syncThemeButtons(): void {
   }
 }
 
+function openSettings(): void {
+  if (settingsDialog.open) return;
+  hideMovePopover();
+  closeDrawers();
+  settingsDialog.showModal();
+
+  const active = themeButtons.find((button) => button.dataset.themeMode === currentThemeMode());
+  (active ?? closeSettingsButton).focus();
+}
+
+function closeSettings(): void {
+  if (settingsDialog.open) settingsDialog.close();
+}
+
+openSettingsButton.addEventListener("click", openSettings);
+closeSettingsButton.addEventListener("click", closeSettings);
+settingsDoneButton.addEventListener("click", closeSettings);
+settingsDialog.addEventListener("click", (event) => {
+  if (event.target === settingsDialog) closeSettings();
+});
+
 function syncViewButtons(): void {
   const view = document.body.dataset.view ?? "edit";
   for (const button of viewButtons) {
@@ -1230,6 +1255,8 @@ must<HTMLButtonElement>("#toggle-list").addEventListener("click", () => {
 backdrop.addEventListener("click", closeDrawers);
 
 document.addEventListener("keydown", (event) => {
+  if (settingsDialog.open) return;
+
   const mod = event.metaKey || event.ctrlKey;
   const key = event.key.toLowerCase();
 
