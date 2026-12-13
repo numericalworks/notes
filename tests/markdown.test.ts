@@ -199,10 +199,10 @@ describe("embeds", () => {
     expect(html).not.toContain("<p>");
   });
 
-  test("angle-bracket autolinks on their own line embed", () => {
+  test("angle-bracket autolinks on their own line stay links", () => {
     const html = renderMarkdown("<https://youtu.be/aircAruvnKk>");
-    expect(html).toContain('class="md-embed"');
-    expect(html).toContain('data-embed-url="https://youtu.be/aircAruvnKk"');
+    expect(html).not.toContain("md-embed");
+    expect(html).toContain('<a href="https://youtu.be/aircAruvnKk"');
   });
 
   test("URLs with surrounding text stay normal links", () => {

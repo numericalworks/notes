@@ -166,9 +166,10 @@ significant digits so ordinary decimal arithmetic does not show floating-point n
 
 **oEmbed embeds**:
 
-A paragraph that contains only a URL is matched against the provider list from
+A paragraph that contains only a bare URL is matched against the provider list from
 [oembed.com](https://oembed.com/providers.json). Supported providers are replaced with an
-iframe (or photo), while unsupported URLs remain normal links.
+iframe (or photo), while unsupported URLs remain normal links. Angle-bracket autolinks
+such as `<https://example.com>` stay links, since the line contains more than just the URL.
 
 ```text
 https://www.youtube.com/watch?v=aircAruvnKk

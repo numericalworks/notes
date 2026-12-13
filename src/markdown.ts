@@ -475,10 +475,7 @@ const SINGLE_URL_RE = /^(?:https?:\/\/|www\.)\S+$/i;
  * oEmbed request fails.
  */
 function renderEmbedLine(line: string): string | null {
-  let text = line.trim();
-  if (text.startsWith("<") && text.endsWith(">") && text.length > 2) {
-    text = text.slice(1, -1).trim();
-  }
+  const text = line.trim();
   if (!SINGLE_URL_RE.test(text)) return null;
 
   const { href, trailing } = trimUrl(text);
