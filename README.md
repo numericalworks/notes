@@ -49,8 +49,9 @@ bun run typecheck  # tsc --noEmit
   editor and preview can take the whole window; each toggle's state is remembered.
 - **Resizable panes** — drag the divider between folders, notes, editor and preview to set
   each width; the layout is remembered per browser and double-clicking a divider resets it.
-- **Live preview** rendered on every keystroke, with proportional scroll sync from the
-  editor to the preview.
+- **Live preview** rendered on every keystroke with block-level DOM updates: only changed
+  blocks are replaced, so unchanged diagrams, charts and embeds keep their state, with
+  proportional scroll sync from the editor to the preview.
 - **Themes** — System (follows the OS via `prefers-color-scheme`), Light, Dark. Open
   **Settings** from the bottom of the sidebar to choose one. The theme is applied before
   first paint, so there is no flash of the wrong colours.

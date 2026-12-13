@@ -353,26 +353,72 @@ function renderEditor(): void {
   updateWordCount();
 }
 
-function renderPreview(): void {
+const previewKeys = new WeakMap<Element, string>();
+
+function previewBlockKey(node: Element): string {
+  return previewKeys.get(node) ?? node.outerHTML;
+}
+
+/**
+ * Reconciles the preview's top-level blocks instead of replacing the whole
+ * preview. Unchanged blocks keep their DOM (and therefore their chart, diagram
+ * and embed state); only the changed region is replaced.
+ */
+function updatePreviewBlocks(html: string): void {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const nextNodes = Array.from(template.content.children);
+  const currentNodes = Array.from(preview.children);
+
+  let start = 0;
+  while (
+    start < currentNodes.length &&
+    start < nextNodes.length &&
+    previewBlockKey(currentNodes[start]!) === nextNodes[start]!.outerHTML
+  ) {
+    start += 1;
+  }
+
+  let oldEnd = currentNodes.length - 1;
+  let newEnd = nextNodes.length - 1;
+  while (
+    oldEnd >= start &&
+    newEnd >= start &&
+    previewBlockKey(currentNodes[oldEnd]!) === nextNodes[newEnd]!.outerHTML
+  ) {
+    oldEnd -= 1;
+    newEnd -= 1;
+  }
+
+  for (let i = start; i <= oldEnd; i += 1) currentNodes[i]!.remove();
+
+  const anchor = oldEnd + 1 < currentNodes.length ? currentNodes[oldEnd + 1]! : null;
+  for (let i = start; i <= newEnd; i += 1) {
+    const node = nextNodes[i]!;
+    previewKeys.set(node, node.outerHTML);
+    preview.insertBefore(node, anchor);
+  }
+}
+
+function renderPreview(force = false): void {
   previewGeneration += 1;
-  destroyCharts();
   const note = store.active();
   const html = note ? renderMarkdown(note.body) : "";
 
   if (html) {
-    preview.innerHTML = html;
-    renderDiagrams();
-    renderCharts();
-    renderEmbeds();
-    return;
+    updatePreviewBlocks(html);
+  } else {
+    const message = !note
+      ? store.view === TRASH_VIEW
+        ? "Recently Deleted is empty."
+        : "Start typing on the left and the rendered note appears here."
+      : "Nothing to preview yet — start typing on the left.";
+    updatePreviewBlocks(`<div class="pane-empty">${escapeHtml(message)}</div>`);
   }
 
-  const message = !note
-    ? store.view === TRASH_VIEW
-      ? "Recently Deleted is empty."
-      : "Start typing on the left and the rendered note appears here."
-    : "Nothing to preview yet — start typing on the left.";
-  preview.innerHTML = `<div class="pane-empty">${escapeHtml(message)}</div>`;
+  renderDiagrams(force);
+  renderCharts(force);
+  renderEmbeds();
 }
 
 function renderAll(): void {
@@ -460,18 +506,29 @@ function reportDiagram(node: HTMLElement): void {
   }
 }
 
-function renderDiagrams(): void {
+function renderDiagrams(force = false): void {
   const nodes = Array.from(preview.querySelectorAll<HTMLElement>(".md-mermaid[data-diagram]"));
-  if (nodes.length === 0) return;
+  if (nodes.length === 0) {
+    if (diagramTimer !== null) {
+      clearTimeout(diagramTimer);
+      diagramTimer = null;
+    }
+    return;
+  }
 
   const generation = previewGeneration;
   const pending: HTMLElement[] = [];
 
   // Cached SVGs are injected synchronously, so editing elsewhere never flashes.
   for (const node of nodes) {
+    if (!force && (node.classList.contains("is-ready") || node.classList.contains("is-error"))) {
+      continue;
+    }
+
     const cached = diagramCache.get(diagramKey(node.dataset.diagram ?? ""));
     if (cached) {
       node.innerHTML = cached;
+      node.classList.remove("is-error");
       node.classList.add("is-ready");
       reportDiagram(node);
     } else {
@@ -480,7 +537,13 @@ function renderDiagrams(): void {
     }
   }
 
-  if (pending.length === 0) return;
+  if (pending.length === 0) {
+    if (diagramTimer !== null) {
+      clearTimeout(diagramTimer);
+      diagramTimer = null;
+    }
+    return;
+  }
 
   // Inflating the bundled Mermaid takes a moment; start it while the debounce runs.
   preloadMermaid();
@@ -495,17 +558,27 @@ function renderDiagrams(): void {
       const source = node.dataset.diagram ?? "";
       const key = diagramKey(source);
 
+      const cached = diagramCache.get(key);
+      if (cached) {
+        node.innerHTML = cached;
+        node.classList.remove("is-error");
+        node.classList.add("is-ready");
+        reportDiagram(node);
+        continue;
+      }
+
       renderDiagram(source)
         .then((svg) => {
           cacheDiagram(key, svg);
-          if (generation === previewGeneration && node.isConnected) {
-            node.innerHTML = svg;
-            node.classList.add("is-ready");
-            reportDiagram(node);
-          }
+          if (!node.isConnected || node.dataset.diagram !== source || diagramKey(source) !== key) return;
+          node.innerHTML = svg;
+          node.classList.remove("is-error");
+          node.classList.add("is-ready");
+          reportDiagram(node);
         })
         .catch((error: unknown) => {
-          if (generation !== previewGeneration || !node.isConnected) return;
+          if (!node.isConnected || node.dataset.diagram !== source || diagramKey(source) !== key) return;
+          node.classList.remove("is-ready");
           node.classList.add("is-error");
           node.innerHTML =
             '<div class="md-diagram-error"><strong>Could not render this diagram</strong>' +
@@ -519,7 +592,12 @@ function renderDiagrams(): void {
  * Chart.js charts
  * ------------------------------------------------------------------ */
 
-let mountedCharts: { destroy(): void }[] = [];
+interface MountedChart {
+  node: HTMLElement;
+  chart: { destroy(): void };
+}
+
+let mountedCharts: MountedChart[] = [];
 let chartTimer: ReturnType<typeof setTimeout> | null = null;
 
 function destroyCharts(): void {
@@ -527,9 +605,9 @@ function destroyCharts(): void {
     clearTimeout(chartTimer);
     chartTimer = null;
   }
-  for (const chart of mountedCharts) {
+  for (const entry of mountedCharts) {
     try {
-      chart.destroy();
+      entry.chart.destroy();
     } catch {
       // Already gone with the DOM node; nothing to clean up.
     }
@@ -537,34 +615,78 @@ function destroyCharts(): void {
   mountedCharts = [];
 }
 
+/** Drops charts whose blocks were removed or replaced by the preview diff. */
+function pruneCharts(): void {
+  if (mountedCharts.length === 0) return;
+
+  const kept: MountedChart[] = [];
+  for (const entry of mountedCharts) {
+    if (entry.node.isConnected) {
+      kept.push(entry);
+      continue;
+    }
+    try {
+      entry.chart.destroy();
+    } catch {
+      // Already gone with the DOM node; nothing to clean up.
+    }
+  }
+  mountedCharts = kept;
+}
+
 function showChartError(node: HTMLElement, error: unknown): void {
+  node.classList.remove("is-ready");
   node.classList.add("is-error");
   node.innerHTML =
     '<div class="md-chart-error"><strong>Could not render this chart</strong>' +
     `<pre>${escapeHtml(error instanceof Error ? error.message : String(error))}</pre></div>`;
 }
 
-function renderCharts(): void {
+function renderCharts(force = false): void {
+  if (force) destroyCharts();
+  else pruneCharts();
+
   const nodes = Array.from(preview.querySelectorAll<HTMLElement>(".md-chart[data-chart]"));
-  if (nodes.length === 0) return;
+  if (nodes.length === 0) {
+    if (chartTimer !== null) {
+      clearTimeout(chartTimer);
+      chartTimer = null;
+    }
+    return;
+  }
 
   const generation = previewGeneration;
-
-  // Inflating the bundled Chart.js takes a moment; start it while the debounce runs.
-  preloadCharts();
+  const pending: HTMLElement[] = [];
 
   for (const node of nodes) {
+    if (!force && (node.classList.contains("is-ready") || node.classList.contains("is-error"))) {
+      continue;
+    }
+
+    node.classList.remove("is-ready", "is-error");
     if (!node.querySelector(".md-chart-placeholder, .md-chart-error")) {
       node.innerHTML = '<div class="md-chart-placeholder">Rendering chart…</div>';
     }
+    pending.push(node);
   }
+
+  if (pending.length === 0) {
+    if (chartTimer !== null) {
+      clearTimeout(chartTimer);
+      chartTimer = null;
+    }
+    return;
+  }
+
+  // Inflating the bundled Chart.js takes a moment; start it while the debounce runs.
+  preloadCharts();
 
   if (chartTimer !== null) clearTimeout(chartTimer);
   chartTimer = setTimeout(async () => {
     chartTimer = null;
     if (generation !== previewGeneration) return;
 
-    for (const node of nodes) {
+    for (const node of pending) {
       if (!node.isConnected) continue;
 
       let config: unknown;
@@ -591,7 +713,9 @@ function renderCharts(): void {
           chart.destroy();
           continue;
         }
-        mountedCharts.push(chart);
+        mountedCharts.push({ node, chart });
+        node.classList.add("is-ready");
+        node.classList.remove("is-error");
       } catch (error) {
         showChartError(node, error);
       }
@@ -605,6 +729,7 @@ function renderCharts(): void {
 
 const embedCache = new Map<string, OEmbedEmbed | null>();
 const embedPending = new Map<string, Promise<OEmbedEmbed | null>>();
+const embedWaiting = new WeakSet<HTMLElement>();
 
 function fetchEmbed(url: string): Promise<OEmbedEmbed | null> {
   if (embedCache.has(url)) return Promise.resolve(embedCache.get(url)!);
@@ -633,16 +758,20 @@ function renderEmbeds(): void {
   const nodes = Array.from(preview.querySelectorAll<HTMLElement>(".md-embed[data-embed-url]"));
   if (nodes.length === 0) return;
 
-  const generation = previewGeneration;
   for (const node of nodes) {
     const url = node.dataset.embedUrl ?? "";
     if (!url) continue;
+    if (node.classList.contains("is-ready") || node.classList.contains("is-fallback")) continue;
 
     const cached = embedCache.get(url);
     if (cached === undefined) {
+      if (embedWaiting.has(node)) continue;
+      embedWaiting.add(node);
+
       // Keep the fallback link visible while the oEmbed request is in flight.
       void fetchEmbed(url).then((embed) => {
-        if (generation !== previewGeneration || !node.isConnected) return;
+        embedWaiting.delete(node);
+        if (!node.isConnected || node.dataset.embedUrl !== url) return;
         if (embed) {
           node.innerHTML = embedHtml(embed);
           node.classList.add("is-ready");
@@ -1232,7 +1361,7 @@ function handleThemeChange(): void {
   // fresh configuration and the preview needs to be rebuilt.
   configureMermaid();
   configureCharts();
-  renderPreview();
+  renderPreview(true);
 }
 
 for (const button of themeButtons) {
