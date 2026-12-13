@@ -87,7 +87,7 @@ const SEED_BODY = [
   "",
   "- Type in the middle pane and the preview keeps up in real time",
   "- Open **Settings** at the bottom of the sidebar to switch themes",
-  "- Press `Alt+N` for a new note, `⌘K` to search",
+  "- Press `Alt+N` for a new note, `⌘K` / `Ctrl+K` to search",
   "- Create folders with **+** next to *Folders*, then move notes with the folder button above the editor",
   "",
   "> Notes live in `localStorage`, so reloading the page never loses your work.",
@@ -138,12 +138,12 @@ const SEED_BODY = [
   "| Shortcut | Action |",
   "| :-- | :-- |",
   "| `Alt+N` | New note |",
-  "| `⌘K` | Search |",
-  "| `⌘B` | Bold |",
-  "| `⌘I` | Italic |",
-  "| `⌘\\ ` | Toggle preview pane |",
-  "| `⌘⇧\\ ` | Toggle sidebar |",
-  "| `⌘⇧P` | Full-screen preview |",
+  "| `⌘K` / `Ctrl+K` | Search |",
+  "| `⌘B` / `Ctrl+B` | Bold |",
+  "| `⌘I` / `Ctrl+I` | Italic |",
+  "| `⌘\\ ` / `Ctrl+\\ ` | Toggle preview pane |",
+  "| `⌘⇧\\ ` / `Ctrl+Shift+\\ ` | Toggle sidebar |",
+  "| `⌘⇧P` / `Ctrl+Shift+P` | Full-screen preview |",
   "",
   "---",
   "",
@@ -153,6 +153,16 @@ const SEED_BODY = [
 const WELCOME_SIGNATURE = "That's it. Delete this note whenever you like.";
 const OLD_THEME_HINT = "- Switch themes with **Auto / Light / Dark** in the sidebar";
 const NEW_THEME_HINT = "- Open **Settings** at the bottom of the sidebar to switch themes";
+const OLD_SEARCH_HINT = "- Press `Alt+N` for a new note, `⌘K` to search";
+const NEW_SEARCH_HINT = "- Press `Alt+N` for a new note, `⌘K` / `Ctrl+K` to search";
+const SHORTCUT_ROW_REPLACEMENTS: [string, string][] = [
+  ["| `⌘K` | Search |", "| `⌘K` / `Ctrl+K` | Search |"],
+  ["| `⌘B` | Bold |", "| `⌘B` / `Ctrl+B` | Bold |"],
+  ["| `⌘I` | Italic |", "| `⌘I` / `Ctrl+I` | Italic |"],
+  ["| `⌘\\ ` | Toggle preview pane |", "| `⌘\\ ` / `Ctrl+\\ ` | Toggle preview pane |"],
+  ["| `⌘⇧\\ ` | Toggle sidebar |", "| `⌘⇧\\ ` / `Ctrl+Shift+\\ ` | Toggle sidebar |"],
+  ["| `⌘⇧P` | Full-screen preview |", "| `⌘⇧P` / `Ctrl+Shift+P` | Full-screen preview |"],
+];
 
 /**
  * The welcome note doubles as a feature tour. When a demo section is added, notes that
@@ -177,6 +187,17 @@ function upgradeWelcomeNote(note: Note): boolean {
 
   if (body.includes(OLD_THEME_HINT)) {
     body = body.replace(OLD_THEME_HINT, NEW_THEME_HINT);
+    upgraded = true;
+  }
+
+  if (body.includes(OLD_SEARCH_HINT)) {
+    body = body.replace(OLD_SEARCH_HINT, NEW_SEARCH_HINT);
+    upgraded = true;
+  }
+
+  for (const [oldRow, newRow] of SHORTCUT_ROW_REPLACEMENTS) {
+    if (!body.includes(oldRow)) continue;
+    body = body.replace(oldRow, newRow);
     upgraded = true;
   }
 

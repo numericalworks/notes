@@ -16,6 +16,14 @@ function must<T extends HTMLElement>(selector: string): T {
   return node;
 }
 
+const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+/** Formats a primary-modifier shortcut for the current platform. */
+function shortcut(key: string, shift = false): string {
+  if (isMac) return `⌘${shift ? "⇧" : ""}${key}`;
+  return `Ctrl+${shift ? "Shift+" : ""}${key}`;
+}
+
 const editor = must<HTMLTextAreaElement>("#editor");
 const preview = must<HTMLElement>("#preview");
 const previewTitle = must<HTMLElement>("#preview-title");
@@ -49,6 +57,11 @@ const backupStatus = must<HTMLElement>("#backup-status");
 const toolbarButtons = Array.from(mdToolbar.querySelectorAll<HTMLButtonElement>("button"));
 const themeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-theme-mode]"));
 const viewButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-view]"));
+
+for (const button of toolbarButtons) {
+  if (button.dataset.md === "bold") button.title = `Bold (${shortcut("B")})`;
+  if (button.dataset.md === "italic") button.title = `Italic (${shortcut("I")})`;
+}
 
 const store = new NotesStore();
 let query = "";
@@ -1196,7 +1209,7 @@ let leftVisible = readLeftVisible();
 function applyLeftUI(): void {
   document.body.dataset.left = leftVisible ? "shown" : "hidden";
   toggleLeftButton.setAttribute("aria-pressed", String(leftVisible));
-  toggleLeftButton.title = leftVisible ? "Hide sidebar (⌘⇧\\)" : "Show sidebar (⌘⇧\\)";
+  toggleLeftButton.title = `${leftVisible ? "Hide" : "Show"} sidebar (${shortcut("\\", true)})`;
   toggleLeftButton.setAttribute("aria-label", leftVisible ? "Hide sidebar" : "Show sidebar");
 
   refreshLayout();
@@ -1244,13 +1257,13 @@ function applyPreviewUI(): void {
 
   const isSplit = previewMode === "split";
   togglePreviewButton.setAttribute("aria-pressed", String(isSplit));
-  togglePreviewButton.title = isSplit ? "Hide preview (⌘\\)" : "Show preview (⌘\\)";
+  togglePreviewButton.title = `${isSplit ? "Hide" : "Show"} preview (${shortcut("\\")})`;
   togglePreviewButton.setAttribute("aria-label", isSplit ? "Hide preview" : "Show preview");
 
   focusPreviewButton.setAttribute("aria-pressed", String(fullScreenPreview));
   focusPreviewButton.title = fullScreenPreview
     ? "Exit full-screen preview (Esc)"
-    : "Full-screen preview (⌘⇧P)";
+    : `Full-screen preview (${shortcut("P", true)})`;
   focusPreviewButton.setAttribute(
     "aria-label",
     fullScreenPreview ? "Exit full-screen preview" : "Full-screen preview",
@@ -1370,9 +1383,8 @@ document.addEventListener("visibilitychange", () => {
 
 document.body.dataset.view = "edit";
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const searchHint = document.querySelector<HTMLElement>(".search-field kbd");
-if (searchHint) searchHint.textContent = isMac ? "⌘K" : "Ctrl K";
+if (searchHint) searchHint.textContent = shortcut("K");
 
 applyPreviewUI();
 applyLeftUI();

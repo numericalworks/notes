@@ -239,6 +239,18 @@ describe("welcome note upgrades", () => {
     expect(body).not.toContain("Auto / Light / Dark");
   });
 
+  test("adds non-Mac shortcuts to the old shortcut table", () => {
+    const withOldShortcuts = oldBody.replace(
+      "| `Alt+N` | New note |",
+      "| `Alt+N` | New note |\n| `⌘K` | Search |\n| `⌘\\ ` | Toggle preview pane |",
+    );
+    const body = loadStore(withOldShortcuts).notes[0]!.body;
+
+    expect(body).toContain("| `⌘K` / `Ctrl+K` | Search |");
+    expect(body).toContain("| `⌘\\ ` / `Ctrl+\\ ` | Toggle preview pane |");
+    expect(body).not.toContain("| `⌘K` | Search |");
+  });
+
   test("is idempotent", () => {
     const once = loadStore(oldBody).notes[0]!.body;
     const twice = loadStore(once).notes[0]!.body;
