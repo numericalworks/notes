@@ -467,6 +467,30 @@ function renderMathBlock(source: string): string {
   return `<pre class="md-code md-math-source"><code>${escapeHtml(source)}</code></pre>`;
 }
 
+const SINGLE_URL_RE = /^(?:https?:\/\/|www\.)\S+$/i;
+
+/**
+ * A paragraph that is only a URL becomes a place for an oEmbed embed. The link is
+ * rendered immediately, so the preview still works when no provider matches or the
+ * oEmbed request fails.
+ */
+function renderEmbedLine(line: string): string | null {
+  let text = line.trim();
+  if (text.startsWith("<") && text.endsWith(">") && text.length > 2) {
+    text = text.slice(1, -1).trim();
+  }
+  if (!SINGLE_URL_RE.test(text)) return null;
+
+  const { href, trailing } = trimUrl(text);
+  if (!href || trailing) return null;
+
+  const url = href.startsWith("www.") ? `https://${href}` : href;
+  return `<div class="md-embed" data-embed-url="${escapeHtml(url)}">${linkHtml(
+    url,
+    escapeHtml(url),
+  )}</div>`;
+}
+
 function renderCodeBlock(code: string, language: string): string {
   const lang = language.trim().toLowerCase();
   const highlighted = highlightCode(code, lang);
@@ -784,6 +808,14 @@ function renderBlocks(lines: string[]): string {
     }
 
     if (paragraph.length) {
+      if (!setext && paragraph.length === 1) {
+        const embed = renderEmbedLine(paragraph[0]!);
+        if (embed) {
+          out.push(embed);
+          continue;
+        }
+      }
+
       const html = renderInline(paragraph.join("\n"));
       out.push(setext ? `<h${setext}>${html}</h${setext}>` : `<p>${html}</p>`);
     }

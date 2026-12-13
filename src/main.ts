@@ -3,6 +3,7 @@ import { configureMermaid, preloadMermaid, renderDiagram } from "./diagrams";
 import { initLayout, refreshLayout } from "./layout";
 import { escapeHtml, renderMarkdown, setMathRenderer } from "./markdown";
 import { renderAsciiMath } from "./math";
+import { embedHtml, resolveOEmbed, type OEmbedEmbed } from "./oembed";
 import { ALL_VIEW, NotesStore, TRASH_VIEW, type Note, type NoteFolder } from "./store";
 import { applyTheme, currentThemeMode, initTheme, resolvedTheme, type ThemeMode } from "./theme";
 
@@ -362,6 +363,7 @@ function renderPreview(): void {
     preview.innerHTML = html;
     renderDiagrams();
     renderCharts();
+    renderEmbeds();
     return;
   }
 
@@ -595,6 +597,66 @@ function renderCharts(): void {
       }
     }
   }, 200);
+}
+
+/* ------------------------------------------------------------------ *
+ * oEmbed embeds
+ * ------------------------------------------------------------------ */
+
+const embedCache = new Map<string, OEmbedEmbed | null>();
+const embedPending = new Map<string, Promise<OEmbedEmbed | null>>();
+
+function fetchEmbed(url: string): Promise<OEmbedEmbed | null> {
+  if (embedCache.has(url)) return Promise.resolve(embedCache.get(url)!);
+
+  const pending = embedPending.get(url);
+  if (pending) return pending;
+
+  const task = resolveOEmbed(url)
+    .then((embed) => {
+      embedCache.set(url, embed);
+      return embed;
+    })
+    .catch(() => {
+      embedCache.set(url, null);
+      return null;
+    })
+    .finally(() => {
+      embedPending.delete(url);
+    });
+
+  embedPending.set(url, task);
+  return task;
+}
+
+function renderEmbeds(): void {
+  const nodes = Array.from(preview.querySelectorAll<HTMLElement>(".md-embed[data-embed-url]"));
+  if (nodes.length === 0) return;
+
+  const generation = previewGeneration;
+  for (const node of nodes) {
+    const url = node.dataset.embedUrl ?? "";
+    if (!url) continue;
+
+    const cached = embedCache.get(url);
+    if (cached === undefined) {
+      // Keep the fallback link visible while the oEmbed request is in flight.
+      void fetchEmbed(url).then((embed) => {
+        if (generation !== previewGeneration || !node.isConnected) return;
+        if (embed) {
+          node.innerHTML = embedHtml(embed);
+          node.classList.add("is-ready");
+        } else {
+          node.classList.add("is-fallback");
+        }
+      });
+    } else if (cached) {
+      node.innerHTML = embedHtml(cached);
+      node.classList.add("is-ready");
+    } else {
+      node.classList.add("is-fallback");
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ *

@@ -39,6 +39,9 @@ bun run typecheck  # tsc --noEmit
   with the app's theme colours and scaling to the pane.
 - **Calculator** — fenced `calc` blocks evaluate arithmetic, variables, functions and
   `ans` line by line, showing each result beside the expression.
+- **Embeds** — a paragraph containing only a URL is replaced with the provider's oEmbed
+  iframe (YouTube, Vimeo and other providers), falling back to the normal link when the
+  provider is unsupported or the request fails.
 - **Preview on your terms** — hide the preview pane when you only want to write
   (`⌘\`, remembered across reloads), or expand it into a distraction-free full-screen
   reader (`⌘⇧P`, `Esc` to exit).
@@ -62,7 +65,8 @@ bun run typecheck  # tsc --noEmit
 - **Responsive** — at narrower widths the folders become a drawer, and on phones the
   editor and preview become Edit/Preview tabs.
 - **No runtime dependencies** — the Markdown renderer, highlighter, AsciiMath and Mermaid
-  are all inlined, so the built file makes no network requests at all.
+  are all inlined, so the app itself makes no network requests. Standalone URL lines that
+  support oEmbed fetch their embed directly from the provider.
 
 <p align="center">
   <img src="docs/screenshot-dark.png" alt="Dark theme" width="49%" />
@@ -160,6 +164,20 @@ and `ans` for the previous result. Directives include `:bin`, `:oct`, `:hex`, `:
 `:base N`, and `:format norm|fix|sci|frac|imp [parameter]`. Results use up to 16
 significant digits so ordinary decimal arithmetic does not show floating-point noise.
 
+**oEmbed embeds**:
+
+A paragraph that contains only a URL is matched against the provider list from
+[oembed.com](https://oembed.com/providers.json). Supported providers are replaced with an
+iframe (or photo), while unsupported URLs remain normal links.
+
+```text
+https://www.youtube.com/watch?v=aircAruvnKk
+```
+
+Only iframe and photo oEmbed responses are rendered; script-based embeds fall back to
+links. The provider list is bundled and gzip-compressed, but the embed request goes
+directly to the provider — so it needs network access and provider CORS support.
+
 ## Backup and restore
 
 Open **Settings** at the bottom of the sidebar and use the **Backup** section:
@@ -194,7 +212,7 @@ Headings (ATX and setext), bold/italic/strikethrough, inline code, fenced code b
 with lightweight highlighting for JS/TS, JSON, CSS, HTML, Python, shell, SQL, Go, Rust,
 Java and more, links, images, autolinks, bare URLs, blockquotes, nested ordered and
 bullet lists, task lists, tables with alignment, horizontal rules, AsciiMath, Mermaid,
-Chart.js and calculator blocks.
+Chart.js, calculator blocks and oEmbed embeds for standalone URLs.
 
 Deliberate choices:
 
@@ -226,15 +244,16 @@ never requests a separate icon file. Closing `</script>` sequences are escaped s
 inline bundle can never terminate its own tag.
 
 Mermaid's official UMD build (bundling its ESM build with Bun produces a bundle that
-hangs in Chromium) and Chart.js's are substituted through `/*__MERMAID__*/` and
-`/*__CHARTJS__*/` after the app script. Both are large, so `build.ts` gzip-compresses
-them and stores the base64 payload in inert `<script type="application/gzip;base64">`
-blocks. `src/assets.ts` inflates and starts one on demand (preloading while the preview
-debounce runs), so the app boots without parsing vendor code it may never use.
+hangs in Chromium), Chart.js's and the oEmbed provider list are substituted through
+`/*__MERMAID__*/`, `/*__CHARTJS__*/` and `/*__OEMBED__*/` after the app script. The large
+assets are gzip-compressed and stored as base64 in inert
+`<script type="application/gzip;base64">` blocks. `src/assets.ts` inflates and starts
+scripts on demand (preloading while the preview debounce runs), so the app boots without
+parsing vendor code it may never use.
 
 | Command | Output |
 | --- | --- |
-| `bun run build` | ~2.3 MB, diagrams + charts included |
+| `bun run build` | ~2.3 MB, diagrams + charts + embeds included |
 | `bun run build --no-mermaid` | ~217 kB, diagram blocks show an explanatory error |
 
 ```
@@ -249,6 +268,8 @@ src/
   html.ts      shared HTML escaping
   math.ts      AsciiMath → MathML (via the asciimath package)
   assets.ts    inflates and starts the gzip+base64 vendor bundles
+  oembed.ts    oEmbed provider matching and embed resolution
+  oembed-providers.json  provider list from oembed.com, compressed into the build
   diagrams.ts  Mermaid wrapper: theme setup and async rendering
   charts.ts    Chart.js wrapper: theme defaults and async mounting
   store.ts     notes + folders, ordering, migration, debounced persistence
@@ -256,6 +277,7 @@ src/
 tests/
   calc.test.ts
   markdown.test.ts
+  oembed.test.ts
   store.test.ts
 ```
 
@@ -271,6 +293,9 @@ tests/
   needs `DecompressionStream` (Chrome 80+, Firefox 113+, Safari 16.4+).
   `bun run build --no-mermaid` keeps the file small and shows an explanatory error in
   place of diagrams.
+- oEmbed embeds require network access and CORS support from the provider. When either is
+  unavailable, or when the response is a script-based embed rather than an iframe/photo,
+  the original link is kept.
 - Chart blocks are JSON, so configs cannot contain JS callbacks or formatters; charts are
   a fixed 320 px tall and re-created when the preview re-renders.
 - Math is AsciiMath, not LaTeX (ASCIIMathML understands a small amount of TeX syntax).

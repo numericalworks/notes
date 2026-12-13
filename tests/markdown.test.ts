@@ -189,6 +189,34 @@ describe("calculator", () => {
   });
 });
 
+describe("embeds", () => {
+  test("standalone URLs become embed placeholders", () => {
+    const url = "https://www.youtube.com/watch?v=aircAruvnKk";
+    const html = renderMarkdown(url);
+    expect(html).toContain('class="md-embed"');
+    expect(html).toContain(`data-embed-url="${url}"`);
+    expect(html).toContain(`<a href="${url}"`);
+    expect(html).not.toContain("<p>");
+  });
+
+  test("angle-bracket autolinks on their own line embed", () => {
+    const html = renderMarkdown("<https://youtu.be/aircAruvnKk>");
+    expect(html).toContain('class="md-embed"');
+    expect(html).toContain('data-embed-url="https://youtu.be/aircAruvnKk"');
+  });
+
+  test("URLs with surrounding text stay normal links", () => {
+    const html = renderMarkdown("Watch https://www.youtube.com/watch?v=aircAruvnKk");
+    expect(html).not.toContain("md-embed");
+    expect(html).toContain("<a href=");
+  });
+
+  test("a URL line followed by more text is not embedded", () => {
+    const html = renderMarkdown("https://example.com\nnext line");
+    expect(html).not.toContain("md-embed");
+  });
+});
+
 describe("robustness", () => {
   test("empty and whitespace-only input", () => {
     expect(renderMarkdown("")).toBe("");

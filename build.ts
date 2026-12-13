@@ -20,6 +20,7 @@ const OUT_DIR = `${ROOT}/dist`;
 const OUT_FILE = `${OUT_DIR}/index.html`;
 const MERMAID_FILE = `${ROOT}/node_modules/mermaid/dist/mermaid.min.js`;
 const CHARTJS_FILE = `${ROOT}/node_modules/chart.js/dist/chart.umd.js`;
+const OEMBED_PROVIDERS_FILE = `${ROOT}/src/oembed-providers.json`;
 const FAVICON_FILE = `${ROOT}/src/favicon.svg`;
 
 function escapeClosingTag(code: string, tag: string): string {
@@ -33,7 +34,7 @@ function escapeClosingTag(code: string, tag: string): string {
  */
 async function compressedBundle(file: string, label: string): Promise<string> {
   if (!(await Bun.file(file).exists())) {
-    console.warn(`! ${label} bundle not found — run \`bun install\`; matching blocks will report an error`);
+    console.warn(`! ${label} bundle not found at ${file}`);
     return "";
   }
 
@@ -53,7 +54,11 @@ async function chartJsBundle(): Promise<string> {
   return compressedBundle(CHARTJS_FILE, "Chart.js");
 }
 
-async function bundle(mermaid: string, chartjs: string): Promise<string> {
+async function oembedProvidersBundle(): Promise<string> {
+  return compressedBundle(OEMBED_PROVIDERS_FILE, "oEmbed providers");
+}
+
+async function bundle(mermaid: string, chartjs: string, oembed: string): Promise<string> {
   const result = await Bun.build({
     entrypoints: [`${ROOT}/src/main.ts`],
     target: "browser",
@@ -79,7 +84,15 @@ async function bundle(mermaid: string, chartjs: string): Promise<string> {
   const faviconSvg = (await Bun.file(FAVICON_FILE).text()).trim();
   const favicon = `data:image/svg+xml,${encodeURIComponent(faviconSvg).replace(/'/g, "%27")}`;
 
-  for (const placeholder of ["/*__CSS__*/", "/*__MERMAID__*/", "/*__CHARTJS__*/", "/*__JS__*/", "__BUILD__", "__FAVICON__"]) {
+  for (const placeholder of [
+    "/*__CSS__*/",
+    "/*__MERMAID__*/",
+    "/*__CHARTJS__*/",
+    "/*__OEMBED__*/",
+    "/*__JS__*/",
+    "__BUILD__",
+    "__FAVICON__",
+  ]) {
     if (!template.includes(placeholder)) {
       throw new Error(`src/index.html is missing the ${placeholder} placeholder`);
     }
@@ -95,11 +108,12 @@ async function bundle(mermaid: string, chartjs: string): Promise<string> {
     .replace("/*__CSS__*/", () => css)
     .replace("/*__MERMAID__*/", () => mermaid)
     .replace("/*__CHARTJS__*/", () => chartjs)
+    .replace("/*__OEMBED__*/", () => oembed)
     .replace("/*__JS__*/", () => js);
 }
 
 async function buildAndWrite(): Promise<string> {
-  const html = await bundle(await mermaidBundle(), await chartJsBundle());
+  const html = await bundle(await mermaidBundle(), await chartJsBundle(), await oembedProvidersBundle());
   mkdirSync(OUT_DIR, { recursive: true });
   await Bun.write(OUT_FILE, html);
 

@@ -1,15 +1,17 @@
 /**
- * Inline vendor bundles.
+ * Inline vendor bundles and data.
  *
  * `build.ts` embeds large vendor scripts as gzip+base64 payloads in inert
  * `<script type="application/gzip;base64">` tags. This module inflates and
- * starts one on demand, caching the promise so repeated calls share the work.
+ * starts scripts on demand, caching the promise so repeated calls share the work.
+ * Data payloads (such as the oEmbed provider list) can be read without executing.
  *
- * The payload is started from a blob URL, which keeps normal `<script>`
- * semantics (UMD builds assign their global) without resorting to `eval`.
+ * Scripts are started from a blob URL, which keeps normal `<script>` semantics
+ * (UMD builds assign their global) without resorting to `eval`.
  */
 
 const loading = new Map<string, Promise<void>>();
+const reading = new Map<string, Promise<string | null>>();
 
 /** The base64 payload for `id`, or `null` when the build omitted that bundle. */
 function payload(id: string): string | null {
@@ -71,5 +73,23 @@ export function loadInlineBundle(id: string): Promise<void> {
     throw error;
   });
   loading.set(id, task);
+  return task;
+}
+
+/** Inflates a data bundle (such as the oEmbed provider list) without executing it. */
+export function readInlineBundle(id: string): Promise<string | null> {
+  const pending = reading.get(id);
+  if (pending) return pending;
+
+  const task = (async () => {
+    await whenParsed();
+    const encoded = payload(id);
+    if (encoded === null) return null;
+    return inflate(encoded);
+  })().catch((error: unknown) => {
+    reading.delete(id);
+    throw error;
+  });
+  reading.set(id, task);
   return task;
 }
