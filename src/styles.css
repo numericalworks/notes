@@ -9,6 +9,7 @@
 
   --accent: #d99a00;
   --accent-strong: #b47d00;
+  --accent-contrast: #1c1c1e;
   --sel: #ffeaa4;
 
   --bg-app: #e8e8ed;
@@ -1421,11 +1422,34 @@ body[data-focus-preview="true"] .focus-hint {
 }
 
 .md-task-box {
-  width: 1em;
-  height: 1em;
-  margin: 0.34em 0 0;
-  accent-color: var(--accent);
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0.3em 0 0;
+  border: 2px solid var(--text-2);
+  border-radius: 4px;
+  background: var(--bg-elevated);
   cursor: default;
+  opacity: 1;
+}
+
+.md-task-box:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.md-task-box:checked::after {
+  content: "";
+  position: absolute;
+  left: 34%;
+  top: 15%;
+  width: 28%;
+  height: 52%;
+  border: solid var(--accent-contrast);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
 }
 
 .md-li-done > .md-li-body {
