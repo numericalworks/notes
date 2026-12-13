@@ -78,6 +78,16 @@ const CALC_DEMO = [
   "Functions (`sqrt`, `log`, `sin`, …), `PI`/`E`, comments (`# …`) and directives such as `:hex` or `:format frac` are supported too.",
 ].join("\n");
 
+const EMBED_DEMO = [
+  "### Embeds",
+  "",
+  "A paragraph containing only a link is embedded with oEmbed when the provider supports it:",
+  "",
+  "https://www.youtube.com/watch?v=aircAruvnKk",
+  "",
+  "Links wrapped in angle brackets, such as `<https://example.com>`, stay normal links.",
+].join("\n");
+
 const SEED_BODY = [
   "# Welcome to Notes",
   "",
@@ -132,6 +142,8 @@ const SEED_BODY = [
   CHART_DEMO,
   "",
   CALC_DEMO,
+  "",
+  EMBED_DEMO,
   "",
   "### Shortcuts",
   "",
@@ -204,9 +216,11 @@ function upgradeWelcomeNote(note: Note): boolean {
   if (!body.includes("### Charts")) {
     const anchor = body.includes("### Calculator")
       ? "### Calculator"
-      : body.includes("### Shortcuts")
-        ? "### Shortcuts"
-        : "---";
+      : body.includes("### Embeds")
+        ? "### Embeds"
+        : body.includes("### Shortcuts")
+          ? "### Shortcuts"
+          : "---";
     const next = insertBefore(body, anchor, CHART_DEMO);
     if (next !== null) {
       body = next;
@@ -215,8 +229,21 @@ function upgradeWelcomeNote(note: Note): boolean {
   }
 
   if (!body.includes("### Calculator")) {
-    const anchor = body.includes("### Shortcuts") ? "### Shortcuts" : "---";
+    const anchor = body.includes("### Embeds")
+      ? "### Embeds"
+      : body.includes("### Shortcuts")
+        ? "### Shortcuts"
+        : "---";
     const next = insertBefore(body, anchor, CALC_DEMO);
+    if (next !== null) {
+      body = next;
+      upgraded = true;
+    }
+  }
+
+  if (!body.includes("### Embeds")) {
+    const anchor = body.includes("### Shortcuts") ? "### Shortcuts" : "---";
+    const next = insertBefore(body, anchor, EMBED_DEMO);
     if (next !== null) {
       body = next;
       upgraded = true;

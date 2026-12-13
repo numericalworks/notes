@@ -203,12 +203,15 @@ describe("welcome note upgrades", () => {
     expect(body).toContain("### Calculator");
     expect(body).toContain("```calc");
     expect(body).toContain("c = b ^ a");
+    expect(body).toContain("### Embeds");
+    expect(body).toContain("https://www.youtube.com/watch?v=aircAruvnKk");
     expect(body.indexOf("### Charts")).toBeLessThan(body.indexOf("### Calculator"));
-    expect(body.indexOf("### Calculator")).toBeLessThan(body.indexOf("### Shortcuts"));
+    expect(body.indexOf("### Calculator")).toBeLessThan(body.indexOf("### Embeds"));
+    expect(body.indexOf("### Embeds")).toBeLessThan(body.indexOf("### Shortcuts"));
     expect(body.endsWith(signature)).toBe(true);
   });
 
-  test("adds the calculator example to a note that already has charts", () => {
+  test("adds the calculator and embed examples to a note that already has charts", () => {
     const withCharts = oldBody.replace(
       "### Shortcuts",
       "### Charts\n\nAn older chart demo.\n\n### Shortcuts",
@@ -218,8 +221,22 @@ describe("welcome note upgrades", () => {
 
     expect(body.match(/### Charts/g)?.length).toBe(1);
     expect(body).toContain("### Calculator");
+    expect(body).toContain("### Embeds");
     expect(body.indexOf("### Charts")).toBeLessThan(body.indexOf("### Calculator"));
-    expect(body.indexOf("### Calculator")).toBeLessThan(body.indexOf("### Shortcuts"));
+    expect(body.indexOf("### Calculator")).toBeLessThan(body.indexOf("### Embeds"));
+    expect(body.indexOf("### Embeds")).toBeLessThan(body.indexOf("### Shortcuts"));
+  });
+
+  test("adds the embed example to a note that already has charts and calculator", () => {
+    const withSections = oldBody.replace(
+      "### Shortcuts",
+      "### Charts\n\nCharts.\n\n### Calculator\n\nCalculator.\n\n### Shortcuts",
+    );
+    const body = loadStore(withSections).notes[0]!.body;
+
+    expect(body.match(/### Embeds/g)?.length).toBe(1);
+    expect(body.indexOf("### Calculator")).toBeLessThan(body.indexOf("### Embeds"));
+    expect(body.indexOf("### Embeds")).toBeLessThan(body.indexOf("### Shortcuts"));
   });
 
   test("does not touch notes the user rewrote", () => {
@@ -257,6 +274,7 @@ describe("welcome note upgrades", () => {
     expect(twice).toBe(once);
     expect(twice.match(/### Charts/g)?.length).toBe(1);
     expect(twice.match(/### Calculator/g)?.length).toBe(1);
+    expect(twice.match(/### Embeds/g)?.length).toBe(1);
   });
 });
 
