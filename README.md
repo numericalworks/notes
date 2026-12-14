@@ -60,7 +60,7 @@ bun run typecheck  # tsc --noEmit
 - **Backup & restore** — download all notes and folders as a JSON file from Settings,
   and restore a previous backup when you need to move or recover your notes.
 - **Export** — download the Markdown source or the rendered preview as a standalone HTML
-  file, with the app styles, rendered diagrams and chart snapshots inlined.
+  file, with the app styles, light/dark Mermaid diagrams and chart snapshots inlined.
 - **Recently Deleted** — soft delete, restore, delete forever, empty trash.
 - **Search** across all note text, plus a formatting toolbar, list auto-continuation,
   word count, and Markdown file export. Searching looks across every folder, while
@@ -197,9 +197,10 @@ Backups are plain JSON and stay on your machine unless you move the file yoursel
 
 The editor header downloads the **Markdown source**, while the preview header downloads the
 **rendered preview** as one standalone HTML file. The HTML export inlines the app's CSS,
-rendered Mermaid diagrams and chart images, so it does not need the Notes app or its
-JavaScript to display. Remote images and oEmbed iframes still load from their original
-URLs.
+light/dark Mermaid diagrams and light/dark chart images, so it does not need the Notes app
+or its JavaScript to display. The exported file follows the viewer's
+`prefers-color-scheme` setting, including when it changes after the file was saved. Remote
+images and oEmbed iframes still load from their original URLs.
 
 ## Keyboard shortcuts
 

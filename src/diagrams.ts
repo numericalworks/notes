@@ -83,6 +83,27 @@ const DIAGRAM_CONFIG: Record<string, unknown> = {
 let configuredTheme: "light" | "dark" | null = null;
 let sequence = 0;
 let measureHost: HTMLDivElement | null = null;
+let renderQueue: Promise<unknown> = Promise.resolve();
+
+function enqueueMermaid<T>(task: () => Promise<T>): Promise<T> {
+  const result = renderQueue.then(task, task);
+  renderQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
+function mermaidConfig(theme: "light" | "dark"): Record<string, unknown> {
+  return {
+    startOnLoad: false,
+    securityLevel: "strict",
+    theme: theme === "dark" ? "dark" : "default",
+    fontFamily: FONT_FAMILY,
+    themeVariables: { fontFamily: FONT_FAMILY, fontSize: FONT_SIZE },
+    ...DIAGRAM_CONFIG,
+  };
+}
 
 /**
  * Mermaid measures labels by appending a temporary <svg> to the document. Point it at
@@ -145,14 +166,7 @@ export function configureMermaid(): void {
   if (configuredTheme === theme) return;
   configuredTheme = theme;
 
-  api.initialize({
-    startOnLoad: false,
-    securityLevel: "strict",
-    theme: theme === "dark" ? "dark" : "default",
-    fontFamily: FONT_FAMILY,
-    themeVariables: { fontFamily: FONT_FAMILY, fontSize: FONT_SIZE },
-    ...DIAGRAM_CONFIG,
-  });
+  api.initialize(mermaidConfig(theme));
 }
 
 /**
@@ -333,14 +347,38 @@ function normalizeSvg(markup: string): string {
   return svg.outerHTML;
 }
 
-export async function renderDiagram(source: string): Promise<string> {
-  const api = await ensureMermaid();
-  if (!api) throw new Error("Mermaid is not available in this build (built with --no-mermaid).");
+export function renderDiagram(source: string): Promise<string> {
+  return enqueueMermaid(async () => {
+    const api = await ensureMermaid();
+    if (!api) throw new Error("Mermaid is not available in this build (built with --no-mermaid).");
 
-  configureMermaid();
-  sequence += 1;
-  const { svg } = await api.render(`md-diagram-${sequence}`, source, measurementHost());
-  return normalizeSvg(svg);
+    configureMermaid();
+    sequence += 1;
+    const { svg } = await api.render(`md-diagram-${sequence}`, source, measurementHost());
+    return normalizeSvg(svg);
+  });
+}
+
+/**
+ * Renders a diagram for a specific theme. Used by the HTML preview export to
+ * provide both light and dark variants.
+ */
+export function renderDiagramForTheme(source: string, theme: "light" | "dark"): Promise<string> {
+  return enqueueMermaid(async () => {
+    const api = await ensureMermaid();
+    if (!api) throw new Error("Mermaid is not available in this build (built with --no-mermaid).");
+
+    api.initialize(mermaidConfig(theme));
+    sequence += 1;
+
+    try {
+      const { svg } = await api.render(`md-diagram-theme-${theme}-${sequence}`, source, measurementHost());
+      return normalizeSvg(svg);
+    } finally {
+      configuredTheme = null;
+      configureMermaid();
+    }
+  });
 }
 
 // If a host page supplies its own `window.mermaid`, configure it immediately and

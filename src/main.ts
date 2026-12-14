@@ -1,5 +1,5 @@
-import { configureCharts, mountChart, preloadCharts, type ChartConfig } from "./charts";
-import { configureMermaid, preloadMermaid, renderDiagram } from "./diagrams";
+import { configureCharts, mountChart, preloadCharts, renderChartImage, type ChartConfig } from "./charts";
+import { configureMermaid, preloadMermaid, renderDiagram, renderDiagramForTheme } from "./diagrams";
 import { initLayout, refreshLayout } from "./layout";
 import { escapeHtml, renderMarkdown, setMathRenderer } from "./markdown";
 import { renderAsciiMath } from "./math";
@@ -67,6 +67,7 @@ for (const button of toolbarButtons) {
 
 const store = new NotesStore();
 let query = "";
+let exportingPreview = false;
 
 // AsciiMath runs through the DOM (MathML), so it is installed at boot rather
 // than imported by the DOM-free Markdown parser.
@@ -340,7 +341,7 @@ function renderEditor(): void {
   trashBanner.hidden = !(hasNote && inTrash);
   for (const button of toolbarButtons) button.disabled = inTrash;
   exportNote.disabled = !hasNote;
-  exportPreviewButton.disabled = !hasNote || !note?.body.trim();
+  syncExportPreviewButton();
   trashNote.disabled = !hasNote || inTrash;
   trashNote.hidden = inTrash;
   moveNoteButton.hidden = inTrash;
@@ -356,6 +357,11 @@ function renderEditor(): void {
 }
 
 const previewKeys = new WeakMap<Element, string>();
+
+function syncExportPreviewButton(): void {
+  const note = store.active();
+  exportPreviewButton.disabled = exportingPreview || !note || !note.body.trim();
+}
 
 function previewBlockKey(node: Element): string {
   return previewKeys.get(node) ?? node.outerHTML;
@@ -406,7 +412,7 @@ function renderPreview(force = false): void {
   previewGeneration += 1;
   const note = store.active();
   const html = note ? renderMarkdown(note.body) : "";
-  exportPreviewButton.disabled = !note || !note.body.trim();
+  syncExportPreviewButton();
 
   if (html) {
     updatePreviewBlocks(html);
@@ -1249,7 +1255,14 @@ body.export-page .preview {
 @media (max-width: 640px) {
   body.export-page .preview { padding: 22px 18px 60px; }
 }
+.md-theme-light { display: block; }
+.md-theme-dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  .md-theme-light { display: none; }
+  .md-theme-dark { display: block; }
+}
 .md-chart { height: auto; }
+.md-chart-picture { display: block; }
 .md-chart img.md-chart-image { display: block; width: 100%; max-width: 100%; height: auto; margin: 0 auto; }
 .md-chart-export-missing { padding: 12px; font-size: 11.5px; color: var(--text-3); }
 .md-code-copy { display: none !important; }
@@ -1258,7 +1271,155 @@ body.export-page .preview {
 }
 `;
 
-function exportPreviewAsHtml(): void {
+/** Adds light and dark Mermaid variants to the cloned preview. */
+async function prepareDiagramsForExport(
+  clone: HTMLElement,
+  currentTheme: "light" | "dark",
+): Promise<void> {
+  const alternateTheme = currentTheme === "dark" ? "light" : "dark";
+  const liveNodes = Array.from(preview.querySelectorAll<HTMLElement>(".md-diagram[data-diagram]"));
+  const clonedNodes = Array.from(clone.querySelectorAll<HTMLElement>(".md-diagram[data-diagram]"));
+  const themeSvgs = new Map<string, string | null>();
+
+  const svgFor = async (source: string, theme: "light" | "dark"): Promise<string | null> => {
+    const key = `${theme}\u0000${source}`;
+    if (themeSvgs.has(key)) return themeSvgs.get(key)!;
+
+    let svg: string | null = null;
+    try {
+      svg = await renderDiagramForTheme(source, theme);
+    } catch {
+      svg = null;
+    }
+    themeSvgs.set(key, svg);
+    return svg;
+  };
+
+  for (let i = 0; i < liveNodes.length; i += 1) {
+    const live = liveNodes[i]!;
+    const target = clonedNodes[i];
+    if (!target) continue;
+
+    const source = live.dataset.diagram ?? "";
+    if (!source) continue;
+
+    const currentSvg = live.classList.contains("is-ready")
+      ? live.querySelector("svg")?.outerHTML ?? null
+      : null;
+
+    if (currentSvg) {
+      const alternateSvg = await svgFor(source, alternateTheme);
+      if (alternateSvg) {
+        target.innerHTML =
+          `<span class="md-theme-${currentTheme}">${currentSvg}</span>` +
+          `<span class="md-theme-${alternateTheme}">${alternateSvg}</span>`;
+      }
+      continue;
+    }
+
+    const light = await svgFor(source, "light");
+    const dark = await svgFor(source, "dark");
+    if (light && dark) {
+      target.innerHTML =
+        `<span class="md-theme-light">${light}</span>` +
+        `<span class="md-theme-dark">${dark}</span>`;
+    }
+  }
+}
+
+/** Replaces chart canvases with light/dark PNG pairs. */
+async function prepareChartsForExport(clone: HTMLElement): Promise<void> {
+  const liveNodes = Array.from(preview.querySelectorAll<HTMLElement>(".md-chart[data-chart]"));
+  const clonedNodes = Array.from(clone.querySelectorAll<HTMLElement>(".md-chart[data-chart]"));
+  const images = new Map<string, { light: string | null; dark: string | null }>();
+
+  const chartImage = async (
+    config: ChartConfig,
+    theme: "light" | "dark",
+    width: number,
+    height: number,
+  ): Promise<string | null> => {
+    try {
+      return await renderChartImage(config, theme, width, height);
+    } catch {
+      return null;
+    }
+  };
+
+  for (let i = 0; i < liveNodes.length; i += 1) {
+    const live = liveNodes[i]!;
+    const target = clonedNodes[i];
+    if (!target) continue;
+
+    const source = live.dataset.chart ?? "";
+    if (!source) continue;
+
+    let config: unknown;
+    try {
+      config = JSON.parse(source);
+    } catch {
+      continue;
+    }
+    if (typeof config !== "object" || config === null || Array.isArray(config)) continue;
+
+    const canvas = live.querySelector("canvas");
+    const width = canvas && canvas.width > 0 ? canvas.width : 800;
+    const height = canvas && canvas.height > 0 ? canvas.height : 320;
+    const key = `${width}x${height}\u0000${source}`;
+
+    let pair = images.get(key);
+    if (!pair) {
+      pair = {
+        light: await chartImage(config as ChartConfig, "light", width, height),
+        dark: await chartImage(config as ChartConfig, "dark", width, height),
+      };
+      images.set(key, pair);
+    }
+
+    if (pair.light && pair.dark) {
+      target.innerHTML =
+        '<picture class="md-chart-picture">' +
+        `<source media="(prefers-color-scheme: dark)" srcset="${pair.dark}">` +
+        `<img class="md-chart-image" src="${pair.light}" alt="Chart">` +
+        "</picture>";
+    } else if (pair.light || pair.dark) {
+      target.innerHTML = `<img class="md-chart-image" src="${pair.light ?? pair.dark}" alt="Chart">`;
+    } else {
+      target.innerHTML = '<div class="md-chart-export-missing">Chart could not be exported.</div>';
+    }
+  }
+}
+
+function buildExportHtml(note: Note, clone: HTMLElement): string {
+  const css = Array.from(document.head.querySelectorAll("style"))
+    .map((style) => style.textContent ?? "")
+    .join("\n")
+    .replace(/<\/style/gi, "<\\/style");
+  const darkTheme = /:root\[data-theme="dark"\]\s*\{([\s\S]*?)\}/.exec(css);
+  const darkMedia = darkTheme
+    ? `@media (prefers-color-scheme: dark) {\n:root {${darkTheme[1]}}\n}`
+    : "";
+  const title = deriveTitle(note);
+
+  return [
+    "<!doctype html>",
+    '<html lang="en">',
+    "<head>",
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta name="color-scheme" content="light dark">',
+    '<meta name="generator" content="Notes">',
+    `<title>${escapeHtml(title)}</title>`,
+    `<style>${css}\n${darkMedia}\n${EXPORT_CSS}</style>`,
+    "</head>",
+    '<body class="export-page">',
+    `<main class="preview">${clone.innerHTML}</main>`,
+    "</body>",
+    "</html>",
+  ].join("\n");
+}
+
+async function exportPreviewAsHtml(): Promise<void> {
   const note = store.active();
   if (!note || !note.body.trim()) return;
 
@@ -1268,61 +1429,42 @@ function exportPreviewAsHtml(): void {
   for (const script of clone.querySelectorAll("script")) script.remove();
   for (const button of clone.querySelectorAll(".md-code-copy")) button.remove();
 
-  const liveCanvases = Array.from(preview.querySelectorAll("canvas"));
-  const clonedCanvases = Array.from(clone.querySelectorAll("canvas"));
-  for (let i = 0; i < liveCanvases.length; i += 1) {
-    const live = liveCanvases[i]!;
-    const target = clonedCanvases[i];
-    if (!target) continue;
+  await prepareDiagramsForExport(clone, resolvedTheme());
+  await prepareChartsForExport(clone);
+  for (const script of clone.querySelectorAll("script")) script.remove();
 
-    try {
-      const image = document.createElement("img");
-      image.className = "md-chart-image";
-      image.alt = "Chart";
-      image.src = live.toDataURL("image/png");
-      target.replaceWith(image);
-    } catch {
-      const fallback = document.createElement("div");
-      fallback.className = "md-chart-export-missing";
-      fallback.textContent = "Chart could not be exported.";
-      target.replaceWith(fallback);
-    }
-  }
-
-  const css = Array.from(document.head.querySelectorAll("style"))
-    .map((style) => style.textContent ?? "")
-    .join("\n")
-    .replace(/<\/style/gi, "<\\/style");
-  const theme = resolvedTheme();
-  const title = deriveTitle(note);
-  const html = [
-    "<!doctype html>",
-    `<html lang="en" data-theme="${theme}" style="color-scheme: ${theme}">`,
-    "<head>",
-    '<meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<meta name="generator" content="Notes">',
-    `<title>${escapeHtml(title)}</title>`,
-    `<style>${css}\n${EXPORT_CSS}</style>`,
-    "</head>",
-    '<body class="export-page">',
-    `<main class="preview">${clone.innerHTML}</main>`,
-    "</body>",
-    "</html>",
-  ].join("\n");
-
+  const html = buildExportHtml(note, clone);
   const blob = new Blob([html], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${slugify(title)}.html`;
+  link.download = `${slugify(deriveTitle(note))}.html`;
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-exportPreviewButton.addEventListener("click", exportPreviewAsHtml);
+exportPreviewButton.addEventListener("click", async () => {
+  if (exportingPreview) return;
+
+  exportingPreview = true;
+  syncExportPreviewButton();
+  const previousTitle = exportPreviewButton.title;
+  exportPreviewButton.title = "Preparing HTML export…";
+  exportPreviewButton.setAttribute("aria-busy", "true");
+
+  try {
+    await exportPreviewAsHtml();
+  } catch (error) {
+    console.error("[notes] preview export failed", error);
+  } finally {
+    exportingPreview = false;
+    exportPreviewButton.title = previousTitle;
+    exportPreviewButton.removeAttribute("aria-busy");
+    syncExportPreviewButton();
+  }
+});
 
 /* ------------------------------------------------------------------ *
  * Preview extras
