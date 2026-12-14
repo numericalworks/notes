@@ -39,6 +39,7 @@ const emptyTrash = must<HTMLButtonElement>("#empty-trash");
 const trashBanner = must<HTMLElement>("#trash-banner");
 const mdToolbar = must<HTMLElement>("#md-toolbar");
 const exportNote = must<HTMLButtonElement>("#export-note");
+const exportPreviewButton = must<HTMLButtonElement>("#export-preview");
 const trashNote = must<HTMLButtonElement>("#trash-note");
 const moveNoteButton = must<HTMLButtonElement>("#move-note");
 const movePopover = must<HTMLElement>("#move-popover");
@@ -339,6 +340,7 @@ function renderEditor(): void {
   trashBanner.hidden = !(hasNote && inTrash);
   for (const button of toolbarButtons) button.disabled = inTrash;
   exportNote.disabled = !hasNote;
+  exportPreviewButton.disabled = !hasNote || !note?.body.trim();
   trashNote.disabled = !hasNote || inTrash;
   trashNote.hidden = inTrash;
   moveNoteButton.hidden = inTrash;
@@ -1230,6 +1232,96 @@ exportNote.addEventListener("click", () => {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
+
+const EXPORT_CSS = `
+html, body { height: auto; }
+body.export-page { overflow: auto; background: var(--bg-preview); }
+body.export-page .preview {
+  box-sizing: border-box;
+  max-width: 860px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 36px 34px 80px;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+@media (max-width: 640px) {
+  body.export-page .preview { padding: 22px 18px 60px; }
+}
+.md-chart { height: auto; }
+.md-chart img.md-chart-image { display: block; width: 100%; max-width: 100%; height: auto; margin: 0 auto; }
+.md-chart-export-missing { padding: 12px; font-size: 11.5px; color: var(--text-3); }
+.md-code-copy { display: none !important; }
+@media print {
+  body.export-page .preview { max-width: none; min-height: 0; padding: 0; }
+}
+`;
+
+function exportPreviewAsHtml(): void {
+  const note = store.active();
+  if (!note || !note.body.trim()) return;
+
+  renderPreview();
+
+  const clone = preview.cloneNode(true) as HTMLElement;
+  for (const script of clone.querySelectorAll("script")) script.remove();
+  for (const button of clone.querySelectorAll(".md-code-copy")) button.remove();
+
+  const liveCanvases = Array.from(preview.querySelectorAll("canvas"));
+  const clonedCanvases = Array.from(clone.querySelectorAll("canvas"));
+  for (let i = 0; i < liveCanvases.length; i += 1) {
+    const live = liveCanvases[i]!;
+    const target = clonedCanvases[i];
+    if (!target) continue;
+
+    try {
+      const image = document.createElement("img");
+      image.className = "md-chart-image";
+      image.alt = "Chart";
+      image.src = live.toDataURL("image/png");
+      target.replaceWith(image);
+    } catch {
+      const fallback = document.createElement("div");
+      fallback.className = "md-chart-export-missing";
+      fallback.textContent = "Chart could not be exported.";
+      target.replaceWith(fallback);
+    }
+  }
+
+  const css = Array.from(document.head.querySelectorAll("style"))
+    .map((style) => style.textContent ?? "")
+    .join("\n")
+    .replace(/<\/style/gi, "<\\/style");
+  const theme = resolvedTheme();
+  const title = deriveTitle(note);
+  const html = [
+    "<!doctype html>",
+    `<html lang="en" data-theme="${theme}" style="color-scheme: ${theme}">`,
+    "<head>",
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta name="generator" content="Notes">',
+    `<title>${escapeHtml(title)}</title>`,
+    `<style>${css}\n${EXPORT_CSS}</style>`,
+    "</head>",
+    '<body class="export-page">',
+    `<main class="preview">${clone.innerHTML}</main>`,
+    "</body>",
+    "</html>",
+  ].join("\n");
+
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${slugify(title)}.html`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+exportPreviewButton.addEventListener("click", exportPreviewAsHtml);
 
 /* ------------------------------------------------------------------ *
  * Preview extras
