@@ -1,4 +1,4 @@
-import { configureCharts, mountChart, preloadCharts, renderChartImage, type ChartConfig } from "./charts";
+import { configureCharts, mountChart, preloadCharts, type ChartConfig } from "./charts";
 import { configureMermaid, preloadMermaid, renderDiagram, renderDiagramForTheme } from "./diagrams";
 import { initLayout, refreshLayout } from "./layout";
 import { escapeHtml, renderMarkdown, setMathRenderer } from "./markdown";
@@ -1261,15 +1261,85 @@ body.export-page .preview {
   .md-theme-light { display: none; }
   .md-theme-dark { display: block; }
 }
-.md-chart { height: auto; }
-.md-chart-picture { display: block; }
-.md-chart img.md-chart-image { display: block; width: 100%; max-width: 100%; height: auto; margin: 0 auto; }
 .md-chart-export-missing { padding: 12px; font-size: 11.5px; color: var(--text-3); }
 .md-code-copy { display: none !important; }
 @media print {
   body.export-page .preview { max-width: none; min-height: 0; padding: 0; }
 }
 `;
+
+const EXPORT_CHART_JS = `(function () {
+  var payload = document.getElementById("export-chartjs");
+  var nodes = Array.prototype.slice.call(document.querySelectorAll(".md-chart[data-chart]"));
+  if (!payload || nodes.length === 0) return;
+
+  var media = window.matchMedia("(prefers-color-scheme: dark)");
+  var charts = [];
+  var ChartCtor = null;
+
+  function configure() {
+    if (!ChartCtor) return;
+    ChartCtor.defaults.color = media.matches ? "#e8e8ed" : "#3c3c43";
+    ChartCtor.defaults.borderColor = media.matches ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.1)";
+    ChartCtor.defaults.font.family = getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
+    ChartCtor.defaults.font.size = 12;
+  }
+
+  function mount() {
+    if (!ChartCtor) return;
+    for (var i = 0; i < charts.length; i++) {
+      try { charts[i].destroy(); } catch (error) {}
+    }
+    charts = [];
+    for (var j = 0; j < nodes.length; j++) {
+      var node = nodes[j];
+      var config;
+      try { config = JSON.parse(node.getAttribute("data-chart") || ""); } catch (error) { continue; }
+      if (!config || typeof config !== "object" || Array.isArray(config)) continue;
+      var canvas = document.createElement("canvas");
+      node.replaceChildren(canvas);
+      var options = Object.assign({}, config.options || {});
+      if (options.animation === undefined) options.animation = false;
+      if (options.responsive === undefined) options.responsive = true;
+      if (options.maintainAspectRatio === undefined) options.maintainAspectRatio = false;
+      try {
+        charts.push(new ChartCtor(canvas, Object.assign({}, config, { options: options })));
+      } catch (error) {
+        node.innerHTML = '<div class="md-chart-export-missing">Chart could not be rendered.</div>';
+      }
+    }
+  }
+
+  function start() {
+    var base64 = (payload.textContent || "").replace(/\\s+/g, "");
+    if (!base64) throw new Error("missing Chart.js payload");
+    var bytes = Uint8Array.from(atob(base64), function (char) { return char.charCodeAt(0); });
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Response(stream).text().then(function (code) {
+      var url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+      return new Promise(function (resolve, reject) {
+        var script = document.createElement("script");
+        script.src = url;
+        script.onload = resolve;
+        script.onerror = function () { reject(new Error("Chart.js failed to start")); };
+        document.head.appendChild(script);
+      }).finally(function () { URL.revokeObjectURL(url); });
+    }).then(function () {
+      ChartCtor = window.Chart;
+      if (typeof ChartCtor !== "function") throw new Error("Chart.js unavailable");
+      configure();
+      mount();
+      if (media.addEventListener) media.addEventListener("change", function () { configure(); mount(); });
+      else if (media.addListener) media.addListener(function () { configure(); mount(); });
+    });
+  }
+
+  start().catch(function () {
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].innerHTML = '<div class="md-chart-export-missing">Chart could not be loaded.</div>';
+    }
+  });
+})();`;
 
 /** Adds light and dark Mermaid variants to the cloned preview. */
 async function prepareDiagramsForExport(
@@ -1327,32 +1397,12 @@ async function prepareDiagramsForExport(
   }
 }
 
-/** Replaces chart canvases with light/dark PNG pairs. */
-async function prepareChartsForExport(clone: HTMLElement): Promise<void> {
-  const liveNodes = Array.from(preview.querySelectorAll<HTMLElement>(".md-chart[data-chart]"));
-  const clonedNodes = Array.from(clone.querySelectorAll<HTMLElement>(".md-chart[data-chart]"));
-  const images = new Map<string, { light: string | null; dark: string | null }>();
+/** Turns valid chart blocks into placeholders for the inlined Chart.js runtime. */
+function prepareChartsForExport(clone: HTMLElement, chartPayload: string): boolean {
+  let hasCharts = false;
 
-  const chartImage = async (
-    config: ChartConfig,
-    theme: "light" | "dark",
-    width: number,
-    height: number,
-  ): Promise<string | null> => {
-    try {
-      return await renderChartImage(config, theme, width, height);
-    } catch {
-      return null;
-    }
-  };
-
-  for (let i = 0; i < liveNodes.length; i += 1) {
-    const live = liveNodes[i]!;
-    const target = clonedNodes[i];
-    if (!target) continue;
-
-    const source = live.dataset.chart ?? "";
-    if (!source) continue;
+  for (const node of Array.from(clone.querySelectorAll<HTMLElement>(".md-chart[data-chart]"))) {
+    const source = node.dataset.chart ?? "";
 
     let config: unknown;
     try {
@@ -1362,35 +1412,20 @@ async function prepareChartsForExport(clone: HTMLElement): Promise<void> {
     }
     if (typeof config !== "object" || config === null || Array.isArray(config)) continue;
 
-    const canvas = live.querySelector("canvas");
-    const width = canvas && canvas.width > 0 ? canvas.width : 800;
-    const height = canvas && canvas.height > 0 ? canvas.height : 320;
-    const key = `${width}x${height}\u0000${source}`;
-
-    let pair = images.get(key);
-    if (!pair) {
-      pair = {
-        light: await chartImage(config as ChartConfig, "light", width, height),
-        dark: await chartImage(config as ChartConfig, "dark", width, height),
-      };
-      images.set(key, pair);
+    if (!chartPayload) {
+      node.innerHTML = '<div class="md-chart-export-missing">Chart.js is unavailable in this export.</div>';
+      continue;
     }
 
-    if (pair.light && pair.dark) {
-      target.innerHTML =
-        '<picture class="md-chart-picture">' +
-        `<source media="(prefers-color-scheme: dark)" srcset="${pair.dark}">` +
-        `<img class="md-chart-image" src="${pair.light}" alt="Chart">` +
-        "</picture>";
-    } else if (pair.light || pair.dark) {
-      target.innerHTML = `<img class="md-chart-image" src="${pair.light ?? pair.dark}" alt="Chart">`;
-    } else {
-      target.innerHTML = '<div class="md-chart-export-missing">Chart could not be exported.</div>';
-    }
+    node.classList.remove("is-ready", "is-error");
+    node.innerHTML = '<div class="md-chart-placeholder">Rendering chart…</div>';
+    hasCharts = true;
   }
+
+  return hasCharts;
 }
 
-function buildExportHtml(note: Note, clone: HTMLElement): string {
+function buildExportHtml(note: Note, clone: HTMLElement, chartPayload: string): string {
   const css = Array.from(document.head.querySelectorAll("style"))
     .map((style) => style.textContent ?? "")
     .join("\n")
@@ -1404,6 +1439,9 @@ function buildExportHtml(note: Note, clone: HTMLElement): string {
   const faviconType = faviconLink?.getAttribute("type") ?? "image/svg+xml";
   const favicon = faviconHref
     ? `<link rel="icon" type="${escapeHtml(faviconType)}" href="${escapeHtml(faviconHref)}">`
+    : "";
+  const chartAssets = chartPayload
+    ? `<script type="application/gzip;base64" id="export-chartjs">${chartPayload}</script>\n<script>${EXPORT_CHART_JS}</script>`
     : "";
   const title = deriveTitle(note);
 
@@ -1421,6 +1459,7 @@ function buildExportHtml(note: Note, clone: HTMLElement): string {
     "</head>",
     '<body class="export-page">',
     `<main class="preview">${clone.innerHTML}</main>`,
+    chartAssets,
     "</body>",
     "</html>",
   ].join("\n");
@@ -1436,11 +1475,13 @@ async function exportPreviewAsHtml(): Promise<void> {
   for (const script of clone.querySelectorAll("script")) script.remove();
   for (const button of clone.querySelectorAll(".md-code-copy")) button.remove();
 
+  const chartPayload = document.getElementById("chartjs-bundle")?.textContent?.replace(/\s+/g, "") ?? "";
+  const hasCharts = prepareChartsForExport(clone, chartPayload);
+
   await prepareDiagramsForExport(clone, resolvedTheme());
-  await prepareChartsForExport(clone);
   for (const script of clone.querySelectorAll("script")) script.remove();
 
-  const html = buildExportHtml(note, clone);
+  const html = buildExportHtml(note, clone, hasCharts ? chartPayload : "");
   const blob = new Blob([html], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
