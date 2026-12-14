@@ -1399,6 +1399,12 @@ function buildExportHtml(note: Note, clone: HTMLElement): string {
   const darkMedia = darkTheme
     ? `@media (prefers-color-scheme: dark) {\n:root {${darkTheme[1]}}\n}`
     : "";
+  const faviconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  const faviconHref = faviconLink?.getAttribute("href") ?? "";
+  const faviconType = faviconLink?.getAttribute("type") ?? "image/svg+xml";
+  const favicon = faviconHref
+    ? `<link rel="icon" type="${escapeHtml(faviconType)}" href="${escapeHtml(faviconHref)}">`
+    : "";
   const title = deriveTitle(note);
 
   return [
@@ -1409,6 +1415,7 @@ function buildExportHtml(note: Note, clone: HTMLElement): string {
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="color-scheme" content="light dark">',
     '<meta name="generator" content="Notes">',
+    favicon,
     `<title>${escapeHtml(title)}</title>`,
     `<style>${css}\n${darkMedia}\n${EXPORT_CSS}</style>`,
     "</head>",

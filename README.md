@@ -197,10 +197,10 @@ Backups are plain JSON and stay on your machine unless you move the file yoursel
 
 The editor header downloads the **Markdown source**, while the preview header downloads the
 **rendered preview** as one standalone HTML file. The HTML export inlines the app's CSS,
-light/dark Mermaid diagrams and light/dark chart images, so it does not need the Notes app
-or its JavaScript to display. The exported file follows the viewer's
-`prefers-color-scheme` setting, including when it changes after the file was saved. Remote
-images and oEmbed iframes still load from their original URLs.
+light/dark Mermaid diagrams and light/dark chart images, and includes the app favicon, so
+it does not need the Notes app or its JavaScript to display. The exported file follows the
+viewer's `prefers-color-scheme` setting, including when it changes after the file was saved.
+Remote images and oEmbed iframes still load from their original URLs.
 
 ## Keyboard shortcuts
 
