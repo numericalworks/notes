@@ -406,6 +406,7 @@ function renderPreview(force = false): void {
   previewGeneration += 1;
   const note = store.active();
   const html = note ? renderMarkdown(note.body) : "";
+  exportPreviewButton.disabled = !note || !note.body.trim();
 
   if (html) {
     updatePreviewBlocks(html);

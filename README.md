@@ -195,10 +195,11 @@ Backups are plain JSON and stay on your machine unless you move the file yoursel
 
 ## Exporting
 
-The editor header has two download actions: **Markdown source** and **HTML preview**. The
-HTML export produces one standalone file with the app's CSS, rendered Mermaid diagrams and
-chart images inlined, so it does not need the Notes app or its JavaScript to display.
-Remote images and oEmbed iframes still load from their original URLs.
+The editor header downloads the **Markdown source**, while the preview header downloads the
+**rendered preview** as one standalone HTML file. The HTML export inlines the app's CSS,
+rendered Mermaid diagrams and chart images, so it does not need the Notes app or its
+JavaScript to display. Remote images and oEmbed iframes still load from their original
+URLs.
 
 ## Keyboard shortcuts
 
